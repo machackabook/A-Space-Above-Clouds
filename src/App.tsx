@@ -42,6 +42,7 @@ import { ErdWorkspace } from './components/ErdWorkspace';
 import { EvidenceIntakeModal } from './components/EvidenceIntakeModal';
 import { GeminiDockWidget } from './components/GeminiDockWidget';
 import { GeminiWorkbenchView } from './components/GeminiWorkbenchView';
+import { KnowledgeCardsView } from './components/KnowledgeCardsView';
 import { InstallShareHubModal } from './components/InstallShareHubModal';
 import { ManifestLineageView } from './components/ManifestLineageView';
 import { MindMapMediaView } from './components/MindMapMediaView';
@@ -232,6 +233,13 @@ const NAV_ITEMS: NavItem[] = [
     group: 'forensics',
     icon: FileSearch,
   },
+  {
+    id: 'knowledge-cards',
+    label: 'Knowledge Cards',
+    breadcrumb: 'Private Scriptures Source Archive & AI Cards',
+    group: 'forensics',
+    icon: BookOpen,
+  },
 ];
 
 const INITIAL_MINDMAP_NODES: MindMapNode[] = [
@@ -379,6 +387,7 @@ interface PendingDriveSave {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('drive-audit');
+  const [githubSessionToken, setGithubSessionToken] = useState<string | null>(null);
   const [artifacts, setArtifacts] = useState<ScannedArtifact[]>([]);
   const [isIntakeOpen, setIsIntakeOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
@@ -1520,6 +1529,8 @@ export default function App() {
                 projectFiles={xjProjectFiles}
                 snippets={xjSnippets}
                 driveAccessToken={accessToken}
+                githubSessionToken={githubSessionToken}
+                onGitHubSessionChange={setGithubSessionToken}
                 onUpdateProject={(name, files) => {
                   setXjProjectName(name);
                   setXjProjectFiles(files);
@@ -1625,6 +1636,17 @@ export default function App() {
                 onAddSerializedSession={(session) =>
                   setSerializedSessions((prev) => [session, ...prev])
                 }
+              />
+            )}
+
+            {activeTab === 'knowledge-cards' && (
+              <KnowledgeCardsView
+                githubSessionToken={githubSessionToken}
+                onConnectGitHub={() => setActiveTab('xjterm')}
+                onAnalyzeCard={(prompt) => {
+                  setExternalDecisionInput(prompt);
+                  setActiveTab('gemini-lab');
+                }}
               />
             )}
 

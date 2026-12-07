@@ -356,4 +356,5 @@ export type ActiveTab =
   | 'sovereign-link'
   | 'core-fusion'
   | 'missing-evidence'
-  | 'manifest-lineage';
+  | 'manifest-lineage'
+  | 'knowledge-cards';
