@@ -124,7 +124,7 @@ export const KnowledgeCardsView: React.FC<KnowledgeCardsViewProps> = ({
                 <div className="flex justify-between gap-3"><dt className="text-slate-500">Evidence</dt><dd>{selectedCard.evidence.level} · {selectedCard.evidence.status}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-slate-500">Privacy</dt><dd>{selectedCard.privacy}</dd></div>
                 <div><dt className="text-slate-500">Source</dt><dd className="mt-1 break-all text-slate-300">{selectedCard.source.filename}</dd></div>
-                <div><dt className="text-slate-500">SHA-256</dt><dd className="mt-1 break-all font-mono text-[10px] text-slate-400">{selectedCard.source.sha256}</dd></div>
+                <div><dt className="text-slate-500">SHA-256</dt><dd className="mt-1 break-all font-mono text-[10px] text-slate-400">{selectedCard.source.sha256} · {selectedCard.source.sha256_scope === 'raw_bytes' ? 'raw bytes' : 'extracted text'}</dd></div>
               </dl>
               <a href={`https://github.com/${selectedCard.source.repository}/blob/${encodeURIComponent(index.sourceRef || 'main')}/${selectedCard.source.path}#L${selectedCard.source.record_index + 1}`} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-lg border border-cyan-500/40 px-3 py-2 text-xs font-semibold text-cyan-200"><span>Open source record</span><ExternalLink className="h-3.5 w-3.5" /></a>
               <p className="mt-4 text-[10px] leading-relaxed text-slate-500">Cards are descriptive only. This view cannot execute source code, change repository files, or promote evidence levels.</p>
