@@ -54,3 +54,8 @@ The server calls GitHub using its existing in-memory OAuth session. It does not 
 7. After the Scriptures PR merges, switch the ref to `main`.
 
 No deployment, OAuth setup, or live endpoint test is claimed by this source change.
+
+
+## User-triggered Gemini handoff
+
+Each selected card can be sent to the existing Gemini Lab as a metadata-only prompt. The prompt contains the card title, authored summary, evidence label, source locator, digest, and tags; it explicitly states that the original source content is not attached. The user must initiate the action. Gemini output does not change the source card or promote its evidence level.
