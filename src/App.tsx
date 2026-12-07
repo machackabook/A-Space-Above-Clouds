@@ -1643,6 +1643,10 @@ export default function App() {
               <KnowledgeCardsView
                 githubSessionToken={githubSessionToken}
                 onConnectGitHub={() => setActiveTab('xjterm')}
+                onAnalyzeCard={(prompt) => {
+                  setExternalDecisionInput(prompt);
+                  setActiveTab('gemini-lab');
+                }}
               />
             )}
 
