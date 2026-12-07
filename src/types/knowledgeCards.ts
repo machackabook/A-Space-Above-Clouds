@@ -6,6 +6,7 @@ export interface KnowledgeCardSource {
   record_index: number;
   filename: string;
   sha256: string;
+  sha256_scope: 'raw_bytes' | 'extracted_text';
 }
 
 export interface KnowledgeCard {
