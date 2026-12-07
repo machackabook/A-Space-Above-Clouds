@@ -5,6 +5,7 @@ import type { KnowledgeCard, KnowledgeCardIndex } from '../types/knowledgeCards'
 interface KnowledgeCardsViewProps {
   githubSessionToken: string | null;
   onConnectGitHub: () => void;
+  onAnalyzeCard: (prompt: string) => void;
 }
 
 type LoadState = 'signed_out' | 'loading' | 'ready' | 'error';
@@ -12,6 +13,7 @@ type LoadState = 'signed_out' | 'loading' | 'ready' | 'error';
 export const KnowledgeCardsView: React.FC<KnowledgeCardsViewProps> = ({
   githubSessionToken,
   onConnectGitHub,
+  onAnalyzeCard,
 }) => {
   const [index, setIndex] = useState<KnowledgeCardIndex | null>(null);
   const [state, setState] = useState<LoadState>('signed_out');
@@ -127,6 +129,22 @@ export const KnowledgeCardsView: React.FC<KnowledgeCardsViewProps> = ({
                 <div><dt className="text-slate-500">SHA-256</dt><dd className="mt-1 break-all font-mono text-[10px] text-slate-400">{selectedCard.source.sha256} · {selectedCard.source.sha256_scope === 'raw_bytes' ? 'raw bytes' : 'extracted text'}</dd></div>
               </dl>
               <a href={`https://github.com/${selectedCard.source.repository}/blob/${encodeURIComponent(index.sourceRef || 'main')}/${selectedCard.source.path}#L${selectedCard.source.record_index + 1}`} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-lg border border-cyan-500/40 px-3 py-2 text-xs font-semibold text-cyan-200"><span>Open source record</span><ExternalLink className="h-3.5 w-3.5" /></a>
+              <button
+                type="button"
+                onClick={() => onAnalyzeCard([
+                  'Analyze this GAIA/NEXUS knowledge-card metadata. The original source content is not included in this prompt; do not infer unseen details.',
+                  `Title: ${selectedCard.title}`,
+                  `Summary: ${selectedCard.summary}`,
+                  `Evidence: ${selectedCard.evidence.level} — ${selectedCard.evidence.status}`,
+                  `Source: ${selectedCard.source.repository}/${selectedCard.source.path} record ${selectedCard.source.record_index}`,
+                  `Digest: ${selectedCard.source.sha256} (${selectedCard.source.sha256_scope})`,
+                  `Tags: ${selectedCard.tags.join(', ')}`,
+                  'Separate source facts, design proposals, and unresolved claims. Preserve the evidence level and identify what original source material would be needed for stronger verification.',
+                ].join('\\n'))}
+                className="mt-3 inline-flex items-center gap-2 rounded-lg border border-violet-500/40 px-3 py-2 text-xs font-semibold text-violet-200 hover:bg-violet-500/10"
+              >
+                <span>Analyze card metadata in Gemini Lab</span>
+              </button>
               <p className="mt-4 text-[10px] leading-relaxed text-slate-500">Cards are descriptive only. This view cannot execute source code, change repository files, or promote evidence levels.</p>
             </>
           ) : <p className="text-sm text-slate-400">Select a card to inspect its provenance.</p>}
