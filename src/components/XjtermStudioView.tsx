@@ -21,6 +21,8 @@ interface XjtermStudioViewProps {
   projectFiles: GeneratedProjectFile[];
   snippets: string[];
   driveAccessToken: string | null;
+  githubSessionToken: string | null;
+  onGitHubSessionChange: (token: string | null) => void;
   onUpdateProject: (name: string, files: GeneratedProjectFile[]) => void;
   onUpdateSnippets: (snippets: string[]) => void;
   onSaveZipToDrive: (filename: string, blob: Blob) => Promise<void>;
@@ -54,6 +56,8 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
   projectFiles,
   snippets,
   driveAccessToken,
+  githubSessionToken,
+  onGitHubSessionChange,
   onUpdateProject,
   onUpdateSnippets,
   onSaveZipToDrive,
@@ -85,7 +89,6 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
   );
 
   // GitHub OAuth state (opaque session token strictly in React memory)
-  const [ghSessionToken, setGhSessionToken] = useState<string | null>(null);
   const [ghUser, setGhUser] = useState<GitHubUser | null>(null);
   const [ghConfigured, setGhConfigured] = useState<boolean>(false);
   const [ghCallbackUrl, setGhCallbackUrl] = useState<string>('');
@@ -119,24 +122,32 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
     setNewRepoName(projectName || 'nexus-synth-project');
   }, [projectName]);
 
-  // Check GitHub OAuth configuration status
+  // Check GitHub OAuth status and restore the in-memory session profile.
   useEffect(() => {
     void (async () => {
       try {
-        const res = await fetch('/api/github/status');
+        const res = await fetch('/api/github/status', {
+          headers: githubSessionToken
+            ? { Authorization: `Bearer ${githubSessionToken}` }
+            : {},
+          cache: 'no-store',
+        });
         if (res.ok) {
           const data = (await res.json()) as {
             configured: boolean;
             callbackUrl: string;
+            authenticated?: boolean;
+            user?: GitHubUser | null;
           };
           setGhConfigured(data.configured);
           setGhCallbackUrl(data.callbackUrl);
+          if (data.user) setGhUser(data.user);
         }
       } catch {
-        // Ignore transient startup status check error
+        // Ignore transient startup status check error.
       }
     })();
-  }, []);
+  }, [githubSessionToken]);
 
   // Listen for GitHub OAuth popup completion
   useEffect(() => {
@@ -146,7 +157,7 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
       }
       if (event.data?.type === 'GITHUB_OAUTH_SUCCESS' && event.data.sessionToken) {
         const token = String(event.data.sessionToken);
-        setGhSessionToken(token);
+        onGitHubSessionChange(token);
         setGhUser(event.data.user as GitHubUser);
         appendLine('ok', `GitHub connected as @${event.data.user?.login}.`);
         void loadGitHubRepos(token);
@@ -154,7 +165,7 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, []);
+  }, [onGitHubSessionChange]);
 
   const appendLine = (kind: TerminalLine['kind'], text: string) => {
     setLines((prev) => [
@@ -200,13 +211,13 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
   };
 
   const handleDisconnectGitHub = async () => {
-    if (ghSessionToken) {
+    if (githubSessionToken) {
       await fetch('/api/github/logout', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${ghSessionToken}` },
+        headers: { Authorization: `Bearer ${githubSessionToken}` },
       }).catch(() => undefined);
     }
-    setGhSessionToken(null);
+    onGitHubSessionChange(null);
     setGhUser(null);
     setGhRepos([]);
     appendLine('out', 'Disconnected GitHub session.');
@@ -366,7 +377,7 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
       return;
     }
     if (lower === 'git push') {
-      if (!ghSessionToken) {
+      if (!githubSessionToken) {
         appendLine('err', 'Connect GitHub first using the "Connect GitHub" button.');
         return;
       }
@@ -403,14 +414,14 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
   };
 
   const handlePushToGitHub = async () => {
-    if (!ghSessionToken) return;
+    if (!githubSessionToken) return;
     setIsPublishing(true);
     try {
       const res = await fetch('/api/github/publish', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${ghSessionToken}`,
+          Authorization: `Bearer ${githubSessionToken}`,
         },
         body: JSON.stringify({
           repoFullName: createNewRepo ? undefined : selectedRepo,
@@ -865,7 +876,7 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
 
             <button
               type="button"
-              disabled={!ghSessionToken || projectFiles.length === 0 || isPublishing}
+              disabled={!githubSessionToken || projectFiles.length === 0 || isPublishing}
               onClick={() => setConfirmPushOpen(true)}
               className="w-full py-2 text-xs font-medium bg-slate-900 text-white rounded-md hover:bg-slate-800 disabled:opacity-45 cursor-pointer"
             >
