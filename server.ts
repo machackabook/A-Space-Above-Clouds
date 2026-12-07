@@ -1582,7 +1582,8 @@ Your mission is to:
       );
       res.json({
         schema: parsed.schema,
-        generated_at_utc: parsed.generated_at_utc ?? null,
+        generated_at_utc: parsed.generated_at_utc ?? '',
+        visibility: 'PRIVATE',
         sourceRepository: 'machackabook/scriptures',
         sourceRef,
         sourcePath,
