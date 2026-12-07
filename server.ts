@@ -1515,6 +1515,86 @@ Your mission is to:
     }
   });
 
+  // ── 10a. Private Scriptures Knowledge Cards (server-side GitHub OAuth only) ──
+  app.get('/api/knowledge-cards', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
+    const session = extractBearerSession(req);
+    if (!session) {
+      res.status(401).json({ error: 'GitHub sign-in required.' });
+      return;
+    }
+
+    const allowedLogins = (process.env.SCRIPTURES_GITHUB_ALLOWED_LOGINS || 'machackabook')
+      .split(',')
+      .map((login) => login.trim().toLowerCase())
+      .filter(Boolean);
+    if (!allowedLogins.includes(session.user.login.toLowerCase())) {
+      res.status(403).json({ error: 'This GitHub identity is not allowlisted for the private Scriptures archive.' });
+      return;
+    }
+
+    const sourceRef = process.env.SCRIPTURES_GITHUB_REF?.trim() || 'main';
+    const sourcePath = 'cards/knowledge-cards.v1.json';
+    const endpoint = `https://api.github.com/repos/machackabook/scriptures/contents/${sourcePath}?ref=${encodeURIComponent(sourceRef)}`;
+
+    try {
+      const ghRes = await fetch(endpoint, {
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'a-space-above-clouds-scriptures-cards',
+        },
+      });
+
+      if (!ghRes.ok) {
+        const status = ghRes.status === 404 ? 404 : ghRes.status === 403 ? 403 : 502;
+        res.status(status).json({
+          error: status === 404
+            ? 'Knowledge-card index not found at the configured Scriptures ref.'
+            : 'Unable to read the private Scriptures knowledge-card index.',
+          sourceRepository: 'machackabook/scriptures',
+          sourceRef,
+        });
+        return;
+      }
+
+      const file = (await ghRes.json()) as { content?: string; encoding?: string; sha?: string };
+      if (!file.content || file.encoding !== 'base64') {
+        res.status(502).json({ error: 'GitHub returned an unsupported knowledge-card file encoding.' });
+        return;
+      }
+
+      const sourceText = Buffer.from(file.content.replace(/\s/g, ''), 'base64').toString('utf8');
+      const parsed = JSON.parse(sourceText) as {
+        schema?: string;
+        generated_at_utc?: string;
+        cards?: Array<Record<string, unknown>>;
+      };
+      if (parsed.schema !== 'GAIA-KNOWLEDGE-CARD-INDEX/1' || !Array.isArray(parsed.cards)) {
+        res.status(502).json({ error: 'The Scriptures knowledge-card index failed schema identification.' });
+        return;
+      }
+
+      const cards = parsed.cards.filter(
+        (card) => card.privacy === 'PRIVATE' && card.executable === false
+      );
+      res.json({
+        schema: parsed.schema,
+        generated_at_utc: parsed.generated_at_utc ?? null,
+        sourceRepository: 'machackabook/scriptures',
+        sourceRef,
+        sourcePath,
+        sourceBlobSha: file.sha ?? null,
+        count: cards.length,
+        cards,
+      });
+    } catch {
+      res.status(502).json({ error: 'Private Scriptures knowledge-card retrieval failed.' });
+    }
+  });
+
   app.post('/api/github/publish', async (req: Request, res: Response) => {
     const session = extractBearerSession(req);
     if (!session) {
