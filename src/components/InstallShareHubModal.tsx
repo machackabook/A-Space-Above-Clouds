@@ -626,12 +626,12 @@ export const InstallShareHubModal: React.FC<InstallShareHubModalProps> = ({
                   <div className="mb-1.5 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                       <Laptop className="h-4 w-4 text-indigo-600" />
-                      macOS .app &amp; .dmg Builder Kit
+                      macOS Catalina 10.15+ .app &amp; .dmg Kit
                     </span>
-                    <span className="font-mono text-[10px] text-slate-500">.zip → .dmg</span>
+                    <span className="font-mono text-[10px] text-slate-500">10.15+ · UDZO</span>
                   </div>
                   <p className="text-xs leading-relaxed text-slate-600">
-                    Includes a self-contained <code>NexusStudio.app</code> bundle (<code>Info.plist</code>, launcher, icon) and a double-click <code>Build-NexusStudio-DMG.command</code> script using macOS&apos;s native <code>hdiutil create</code> to output a shareable <code>NexusStudio.dmg</code> for AirDrop or Bluetooth.
+                    Includes a Catalina-compatible <code>NexusStudio.app</code> bundle (<code>LSMinimumSystemVersion 10.15</code>), <code>electron-builder.catalina.cjs</code> config, and <code>Build-NexusStudio-DMG.command</code> using HFS+ <code>UDZO</code> compression for macOS 10.15 Catalina and higher.
                   </p>
                 </div>
                 <button
@@ -641,7 +641,7 @@ export const InstallShareHubModal: React.FC<InstallShareHubModalProps> = ({
                   className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  {packagingKey === 'macos-dmg' ? 'Packaging…' : 'Download macOS DMG Kit (.zip)'}
+                  {packagingKey === 'macos-dmg' ? 'Packaging…' : 'Download Catalina 10.15+ DMG Kit (.zip)'}
                 </button>
               </div>
 

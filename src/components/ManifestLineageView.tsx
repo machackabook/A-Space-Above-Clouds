@@ -1,17 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Download, Search, ShieldAlert, Upload } from 'lucide-react';
+import { CheckCircle2, Download, Search, ShieldAlert, ShieldCheck, Upload } from 'lucide-react';
 import {
   INITIAL_ZENITH_QUESTIONS,
   ZENITH_BRIDGE_ANCHOR,
 } from '../data/forensicBaseline';
 import { LineageEntry, LineageStage, ScannedArtifact } from '../types/forensics';
+import {
+  ForensicLineageExportResult,
+  sanitizeForForensicExport,
+} from '../utils/forensicDeriver';
 
 interface ManifestLineageViewProps {
   artifacts: ScannedArtifact[];
   lineage: LineageEntry[];
   onOpenIntake: () => void;
-  onExportMarkdown: () => void;
-  onExportJson: () => void;
+  onExportMarkdown: () => ForensicLineageExportResult | void;
+  onExportJson: () => ForensicLineageExportResult | void;
+  onExportBoth?: () => ForensicLineageExportResult | void;
 }
 
 const LINEAGE_STAGES: LineageStage[] = [
@@ -38,10 +43,12 @@ export const ManifestLineageView: React.FC<ManifestLineageViewProps> = ({
   onOpenIntake,
   onExportMarkdown,
   onExportJson,
+  onExportBoth,
 }) => {
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<LineageStage | 'ALL'>('ALL');
   const [expandedArtifactId, setExpandedArtifactId] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const archiveHashMatch = useMemo(
     () =>
@@ -94,13 +101,31 @@ export const ManifestLineageView: React.FC<ManifestLineageViewProps> = ({
       'Core Fusion remains **UNCERTIFIED** until primary source artifacts (`Nexus_Core`, `nexus-bridge`, `GaiasWindow_Complete`, sparsebundles, `GAIA_SOURCE_RECOVERY_V1`, `ZENITH SOVEREIGN CORE`, and `IRDatabase`) are independently hashed and verified.',
       '',
     ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const sanitized = sanitizeForForensicExport(lines.join('\n'));
+    const blob = new Blob([sanitized.text], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = 'zenith-memory-bridge-verification-report.md';
     a.click();
     URL.revokeObjectURL(url);
+    setExportNotice(
+      `Downloaded strictly redacted Memory Bridge report (.md) — ${sanitized.redactionCount} secret/PII pattern(s) scrubbed.`
+    );
+  };
+
+  const triggerVerifiedExport = (
+    kind: string,
+    fn: () => ForensicLineageExportResult | void
+  ) => {
+    const res = fn();
+    if (res) {
+      setExportNotice(
+        `Downloaded ${kind} (${res.certificationStatus}) — ${res.upstreamRedactionCount} upstream + ${res.exportRedactionCount} export-time redaction(s) enforced.`
+      );
+    } else {
+      setExportNotice(`Downloaded strictly redacted ${kind}.`);
+    }
   };
 
   const filteredLineage = useMemo(() => {
@@ -145,6 +170,16 @@ export const ManifestLineageView: React.FC<ManifestLineageViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onExportBoth && (
+            <button
+              type="button"
+              onClick={() => triggerVerifiedExport('Full Report (.md) + Manifest (.json)', onExportBoth)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-indigo-600 text-white rounded-md hover:bg-indigo-700 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Export Redacted (.md + .json)</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportMemoryBridgeReport}
@@ -155,7 +190,7 @@ export const ManifestLineageView: React.FC<ManifestLineageViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={onExportMarkdown}
+            onClick={() => triggerVerifiedExport('Full Report (.md)', onExportMarkdown)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
@@ -163,7 +198,7 @@ export const ManifestLineageView: React.FC<ManifestLineageViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={onExportJson}
+            onClick={() => triggerVerifiedExport('Lineage Manifest (.json)', onExportJson)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
@@ -171,6 +206,13 @@ export const ManifestLineageView: React.FC<ManifestLineageViewProps> = ({
           </button>
         </div>
       </div>
+
+      {exportNotice && (
+        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900">
+          <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700" />
+          <span>{exportNotice}</span>
+        </div>
+      )}
 
       {/* ZENITH Source Recovery & Core Fusion Certification Gate */}
       <section className="bg-white border border-slate-200 rounded-md p-5 space-y-4">

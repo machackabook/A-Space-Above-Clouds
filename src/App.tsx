@@ -76,10 +76,6 @@ import { AlwaysOnCompanionDock } from './components/AlwaysOnCompanionDock';
 import { MobileNavDrawer } from './components/MobileNavDrawer';
 import { PersistentTetheredDeviceDock } from './components/TetheredDeviceMirrorPanel';
 import {
-  INITIAL_ZENITH_QUESTIONS,
-  ZENITH_BRIDGE_ANCHOR,
-} from './data/forensicBaseline';
-import {
   IRDATABASE_REFERENCE_RELATIONSHIPS,
   IRDATABASE_REFERENCE_TABLES,
 } from './data/irDatabaseSchema';
@@ -101,8 +97,9 @@ import {
 import { buildDependencyPipeline } from './utils/dependencyPipeline';
 import { saveOutputToDriveFolder } from './utils/driveForensicScanner';
 import {
-  buildForensicMarkdownReport,
   deriveForensicState,
+  exportForensicLineageVerification,
+  ForensicLineageExportResult,
 } from './utils/forensicDeriver';
 import {
   mergeObservedTablesIntoErd,
@@ -1673,102 +1670,25 @@ export default function App() {
     setActiveTab('publisher');
   };
 
-  const handleExportMarkdown = () => {
-    const markdown = buildForensicMarkdownReport(
-      artifacts,
-      { ...derived, lineageEntries: combinedLineage },
-      erdModel.tables,
-      erdModel.relationships
-    );
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'nexus-forensic-lineage-report.md';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExportJson = () => {
-    const archiveMatched = artifacts.some(
-      (a) =>
-        a.sha256.toLowerCase() ===
-        ZENITH_BRIDGE_ANCHOR.recoveryArchiveSha256.toLowerCase()
-    );
-    const ledgerHeadMatched = artifacts.some(
-      (a) =>
-        a.sha256.toLowerCase() ===
-        ZENITH_BRIDGE_ANCHOR.ledgerHeadSha256.toLowerCase()
-    );
-
-    const payload = {
-      generatedUtc: new Date().toISOString(),
-      mode: 'READ_ONLY_REDACTED',
-      coreFusionCertificationStatus:
-        archiveMatched && ledgerHeadMatched ? 'VERIFIED' : 'UNCERTIFIED',
-      zenithBridgeAnchor: {
-        ...ZENITH_BRIDGE_ANCHOR,
-        archiveSha256MatchedInAudit: archiveMatched,
-        ledgerHeadSha256MatchedInAudit: ledgerHeadMatched,
-      },
-      zenithQuestions: INITIAL_ZENITH_QUESTIONS,
-      irDatabaseSchema: {
-        tables: erdModel.tables.map((t) => ({
-          name: t.name,
-          cluster: t.cluster,
-          evidenceClass: t.evidenceClass,
-          sourceArtifact: t.sourceArtifact ?? null,
-          columns: t.columns.map((c) => ({
-            name: c.name,
-            dataType: c.redacted ? `[REDACTED:${c.redacted}]` : c.dataType,
-            isPrimaryKey: Boolean(c.isPrimaryKey),
-            isForeignKey: Boolean(c.isForeignKey),
-            references: c.references ?? null,
-            redacted: c.redacted ?? null,
-          })),
-        })),
+  const runLineageVerificationExport = (
+    format: 'markdown' | 'json' | 'both'
+  ): ForensicLineageExportResult => {
+    return exportForensicLineageVerification(
+      {
+        artifacts,
+        derived: { ...derived, lineageEntries: combinedLineage },
+        tables: erdModel.tables,
         relationships: erdModel.relationships,
+        serializedSessions,
       },
-      sovereignLinkMatrix: derived.sovereignLinkMatrix,
-      missingEvidence: derived.missingEvidence,
-      serializedAiSessions: serializedSessions.map((s) => ({
-        id: s.id,
-        provider: s.provider,
-        title: s.title,
-        capturedUtc: s.capturedUtc,
-        sha256: s.sha256,
-        turnCount: s.turnCount,
-        redactionCount: s.redactionCount,
-      })),
-      canonicalManifest: artifacts.map((a) => ({
-        path: a.path,
-        sourceOrigin: a.sourceOrigin ?? 'local',
-        driveFileId: a.driveFileId ?? null,
-        sha256: a.sha256,
-        driveSha256Match: a.driveSha256Match ?? null,
-        byteSize: a.byteSize,
-        createdIso: a.createdIso ?? null,
-        lastModifiedIso: a.lastModifiedIso,
-        evidenceClass: a.evidenceClass,
-        sensitivity: a.sensitivity,
-        isEnclave: Boolean(a.isEnclave),
-        isHidden: Boolean(a.isHidden),
-        isCritical: Boolean(a.isCritical),
-        redactionCount: a.redactionCount,
-        keywordHitCount: a.keywordHits.length,
-      })),
-    };
-
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'nexus-canonical-manifest.json';
-    a.click();
-    URL.revokeObjectURL(url);
+      format,
+      true
+    );
   };
+
+  const handleExportMarkdown = () => runLineageVerificationExport('markdown');
+  const handleExportJson = () => runLineageVerificationExport('json');
+  const handleExportBothLineage = () => runLineageVerificationExport('both');
 
   const renderNavButton = (item: NavItem) => {
     const Icon = item.icon;
@@ -2592,6 +2512,7 @@ export default function App() {
                 onOpenIntake={() => setIsIntakeOpen(true)}
                 onExportMarkdown={handleExportMarkdown}
                 onExportJson={handleExportJson}
+                onExportBoth={handleExportBothLineage}
               />
             )}
           </main>

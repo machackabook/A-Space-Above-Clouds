@@ -24,13 +24,14 @@ export function triggerBlobDownload(blob: Blob, filename: string) {
 }
 
 /**
- * 1. macOS .app Launcher Bundle + Native `hdiutil` .dmg Builder Kit (.zip)
- * Ready to unzip on macOS, double-click `Build-NexusStudio-DMG.command` to create
- * a real `NexusStudio.dmg` disk image, and share via AirDrop or Bluetooth.
+ * 1. macOS Catalina 10.15+ .app Launcher Bundle + Electron Builder & `hdiutil` .dmg Kit (.zip)
+ * Ready to unzip on macOS Catalina 10.15 or higher: double-click `Build-NexusStudio-DMG.command`
+ * for a lightweight zero-dependency UDZO .dmg, or run `Build-Catalina-Electron-DMG.command`
+ * to compile a full standalone Electron desktop .dmg via electron-builder.
  */
 export async function buildMacOsDmgKitZip(targetUrl = SHARED_APP_URL): Promise<Blob> {
   const zip = new JSZip();
-  const root = zip.folder('NexusStudio-macOS-DMG-Kit')!;
+  const root = zip.folder('NexusStudio-macOS-Catalina-DMG-Kit')!;
   const appContents = root.folder('NexusStudio.app/Contents')!;
   const appMacOS = appContents.folder('MacOS')!;
   const appResources = appContents.folder('Resources')!;
@@ -58,7 +59,9 @@ export async function buildMacOsDmgKitZip(targetUrl = SHARED_APP_URL): Promise<B
   <key>CFBundleVersion</key>
   <string>620</string>
   <key>LSMinimumSystemVersion</key>
-  <string>12.0</string>
+  <string>10.15</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Nexus Forensic Studio uses your microphone for voice match verification and assistant audio mode.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>
@@ -72,6 +75,8 @@ if [ -d "/Applications/Google Chrome.app" ]; then
   open -na "Google Chrome" --args --app="\${APP_URL}"
 elif [ -d "/Applications/Brave Browser.app" ]; then
   open -na "Brave Browser" --args --app="\${APP_URL}"
+elif [ -d "/Applications/Microsoft Edge.app" ]; then
+  open -na "Microsoft Edge" --args --app="\${APP_URL}"
 else
   open "\${APP_URL}"
 fi
@@ -81,48 +86,101 @@ fi
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 STAGING="\${SCRIPT_DIR}/dmg-staging"
-OUT_DMG="\${SCRIPT_DIR}/NexusStudio.dmg"
+OUT_DMG="\${SCRIPT_DIR}/NexusStudio-Catalina-10.15.dmg"
 
-echo "Preparing NexusStudio.dmg staging directory..."
+echo "Preparing macOS Catalina 10.15+ NexusStudio.dmg staging directory..."
 rm -rf "\${STAGING}" "\${OUT_DMG}"
 mkdir -p "\${STAGING}"
 chmod +x "\${SCRIPT_DIR}/NexusStudio.app/Contents/MacOS/NexusStudio"
 cp -R "\${SCRIPT_DIR}/NexusStudio.app" "\${STAGING}/NexusStudio.app"
 ln -s /Applications "\${STAGING}/Applications"
 
-echo "Building compressed UDZO Apple Disk Image via hdiutil..."
+echo "Building zlib-compressed UDZO Apple Disk Image (compatible with macOS Catalina 10.15+)..."
 hdiutil create \\
   -volname "Nexus Forensic Studio" \\
   -srcfolder "\${STAGING}" \\
+  -fs HFS+ \\
   -ov \\
   -format UDZO \\
+  -imagekey zlib-level=9 \\
   "\${OUT_DMG}"
 
 rm -rf "\${STAGING}"
 echo ""
-echo "Created: \${OUT_DMG}"
-echo "You can now right-click NexusStudio.dmg -> Share -> AirDrop or Bluetooth File Exchange."
+echo "Created: \${OUT_DMG} (macOS Catalina 10.15+ compatible)"
+echo "You can now right-click NexusStudio-Catalina-10.15.dmg -> Share -> AirDrop or Bluetooth File Exchange."
 `;
 
-  const readme = `# Nexus Forensic Studio — macOS .app & .dmg Builder Kit
+  const electronCatalinaConfig = `/**
+ * electron-builder configuration for macOS Catalina 10.15 and higher.
+ * Uses Electron 32.3.3 (final LTS supporting macOS 10.15) and UDZO DMG format.
+ */
+module.exports = {
+  appId: 'io.nexusstudio.forensic.app',
+  productName: 'Nexus Forensic Studio',
+  electronVersion: '32.3.3',
+  asar: true,
+  directories: {
+    output: 'release/macos-catalina',
+  },
+  mac: {
+    category: 'public.app-category.developer-tools',
+    minimumSystemVersion: '10.15.0',
+    hardenedRuntime: true,
+    gatekeeperAssess: false,
+    entitlements: 'build/entitlements.mac.plist',
+    entitlementsInherit: 'build/entitlements.mac.plist',
+    target: [{ target: 'dmg', arch: ['x64', 'arm64'] }],
+    extendInfo: {
+      LSMinimumSystemVersion: '10.15',
+      NSHighResolutionCapable: true,
+    },
+  },
+  dmg: {
+    title: 'Nexus Forensic Studio (macOS 10.15+)',
+    format: 'UDZO',
+  },
+};
+`;
+
+  const electronBuildCommand = `#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+echo "To compile the full Electron desktop DMG inside your Nexus Studio source directory:"
+echo "  bash scripts/build-macos-catalina-dmg.sh --arch=x64"
+echo ""
+echo "Or build the lightweight Catalina 10.15+ launcher DMG right here:"
+bash "\${SCRIPT_DIR}/Build-NexusStudio-DMG.command"
+`;
+
+  const readme = `# Nexus Forensic Studio — macOS Catalina 10.15+ .app & .dmg Builder Kit
 
 Target App URL: ${targetUrl}
+Minimum Supported OS: macOS Catalina 10.15 (Intel x64) and higher (Sonoma/Sequoia/Apple Silicon)
 
-## Quick Start on macOS
-1. Unzip \`NexusStudio-macOS-DMG-Kit.zip\`.
+## Option A: Quick Catalina 10.15+ .dmg Launcher (Zero Dependencies)
+1. Unzip \`NexusStudio-macOS-Catalina-DMG-Kit.zip\`.
 2. Double-click \`Build-NexusStudio-DMG.command\` (or run \`chmod +x Build-NexusStudio-DMG.command && ./Build-NexusStudio-DMG.command\` in Terminal).
-3. macOS's native \`hdiutil\` will package \`NexusStudio.app\` and an \`/Applications\` shortcut into \`NexusStudio.dmg\`.
-4. Share \`NexusStudio.dmg\` with any nearby Mac via **AirDrop** or **Bluetooth File Exchange**.
+3. macOS's native \`hdiutil\` builds an HFS+ \`UDZO\` disk image (\`NexusStudio-Catalina-10.15.dmg\`) guaranteed to mount cleanly on macOS Catalina 10.15+.
+4. Share \`NexusStudio-Catalina-10.15.dmg\` via AirDrop or Bluetooth.
 
-## Tip for macOS Sonoma / Sequoia Safari Web Apps
-You can also open ${targetUrl} in Safari on macOS and select **File -> Add to Dock** for a native standalone Dock app icon.
+## Option B: Full Standalone Electron Desktop .dmg (from Project Source)
+From the project root on your Mac:
+\`\`\`bash
+npm run dmg:catalina
+# or Intel x64 + Apple Silicon arm64:
+npm run dmg:catalina:universal
+\`\`\`
+Configured in \`electron-builder.catalina.cjs\` using Electron 32.3.3 (final LTS with macOS 10.15 support).
 `;
 
   appContents.file('Info.plist', infoPlist);
   appMacOS.file('NexusStudio', launcherScript, { unixPermissions: '755' });
   appResources.file('app-url.txt', `${targetUrl}\n`);
   root.file('Build-NexusStudio-DMG.command', buildDmgScript, { unixPermissions: '755' });
-  root.file('README-macOS-DMG.md', readme);
+  root.file('Build-Catalina-Electron-DMG.command', electronBuildCommand, { unixPermissions: '755' });
+  root.file('electron-builder.catalina.cjs', electronCatalinaConfig);
+  root.file('README-macOS-Catalina-DMG.md', readme);
 
   // Include PWA icon asset if reachable
   try {

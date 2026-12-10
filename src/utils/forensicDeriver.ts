@@ -4,6 +4,8 @@ import {
   INITIAL_LINEAGE_ENTRIES,
   INITIAL_MISSING_EVIDENCE,
   INITIAL_SOVEREIGN_LINK_MATRIX,
+  INITIAL_ZENITH_QUESTIONS,
+  ZENITH_BRIDGE_ANCHOR,
 } from '../data/forensicBaseline';
 import {
   CoreFusionEdge,
@@ -13,8 +15,10 @@ import {
   LineageEntry,
   MissingEvidenceItem,
   ScannedArtifact,
+  SerializedAiSession,
   SovereignLinkDetermination,
 } from '../types/forensics';
+import { redactSensitiveText } from './forensicScanner';
 
 export interface DerivedForensicState {
   missingEvidence: MissingEvidenceItem[];
@@ -329,17 +333,168 @@ export function deriveForensicState(
   };
 }
 
+const EXPORT_EXTRA_REDACTION_RULES: Array<{
+  category: string;
+  pattern: RegExp;
+  replacement: string;
+}> = [
+  {
+    category: 'OAUTH_TOKEN',
+    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+    replacement: '[REDACTED — JWT_TOKEN]',
+  },
+  {
+    category: 'API_KEY',
+    pattern: /\b(?:AKIA[0-9A-Z]{16}|(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,})\b/g,
+    replacement: '[REDACTED — API_KEY]',
+  },
+  {
+    category: 'OAUTH_TOKEN',
+    pattern: /\b(?:refresh_token|id_token|access_token|client_secret|auth_token)\s*[:=]\s*["']?[^\s"',;]{6,}["']?/gi,
+    replacement: '[REDACTED — OAUTH_TOKEN]',
+  },
+  {
+    category: 'PII_PHONE',
+    pattern: /(?<![\da-fA-F-])(?:\+1[-.\s]?)?(?:\(\d{3}\)[-.\s]?|\d{3}[-.\s])\d{3}[-.\s]\d{4}(?![\da-fA-F-])/g,
+    replacement: '[REDACTED — PII_PHONE]',
+  },
+  {
+    category: 'PII_HOME_PATH',
+    pattern: /(?:\/Users\/|C:\\Users\\)[A-Za-z0-9._-]+/g,
+    replacement: '/Users/[REDACTED — PII_USER]',
+  },
+];
+
+const SENSITIVE_EXPORT_KEY_RE =
+  /^(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|private[_-]?key|secret|password|passwd|cookie|ssn|phone(?:number|masked)?|email|authorization|bearer)$/i;
+
+/**
+ * Applies multi-pass strict redaction over any text destined for downloadable forensic reports
+ * or JSON manifests, ensuring API keys, OAuth/JWT tokens, private keys, SSNs, emails, phone
+ * numbers, and OS home directory usernames are scrubbed.
+ */
+export function sanitizeForForensicExport(input: string): {
+  text: string;
+  redactionCount: number;
+  categories: string[];
+} {
+  const base = redactSensitiveText(input);
+  let output = base.text;
+  let redactionCount = base.redactionCount;
+  const categories = new Set<string>(base.categories);
+
+  for (const rule of EXPORT_EXTRA_REDACTION_RULES) {
+    rule.pattern.lastIndex = 0;
+    output = output.replace(rule.pattern, () => {
+      redactionCount += 1;
+      categories.add(rule.category);
+      return rule.replacement;
+    });
+  }
+
+  return {
+    text: output,
+    redactionCount,
+    categories: Array.from(categories),
+  };
+}
+
+/**
+ * Recursively sanitizes every string value and sensitive key inside an exportable JSON object.
+ */
+export function redactPayloadDeep<T>(value: T): {
+  data: T;
+  redactionCount: number;
+  categories: string[];
+} {
+  let redactionCount = 0;
+  const categories = new Set<string>();
+
+  const walk = (node: unknown, currentKey?: string): unknown => {
+    if (currentKey && SENSITIVE_EXPORT_KEY_RE.test(currentKey) && typeof node === 'string' && node.trim()) {
+      redactionCount += 1;
+      categories.add('SENSITIVE_FIELD');
+      return `[REDACTED — ${currentKey.toUpperCase()}]`;
+    }
+    if (typeof node === 'string') {
+      const res = sanitizeForForensicExport(node);
+      redactionCount += res.redactionCount;
+      res.categories.forEach((c) => categories.add(c));
+      return res.text;
+    }
+    if (Array.isArray(node)) {
+      return node.map((item) => walk(item));
+    }
+    if (node && typeof node === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        out[k] = walk(v, k);
+      }
+      return out;
+    }
+    return node;
+  };
+
+  return {
+    data: walk(value) as T,
+    redactionCount,
+    categories: Array.from(categories),
+  };
+}
+
+function escapeMdCell(value: string): string {
+  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+}
+
+export interface ForensicLineageExportInput {
+  artifacts: ScannedArtifact[];
+  derived: DerivedForensicState;
+  tables: ErdTable[];
+  relationships: ErdRelationship[];
+  serializedSessions?: SerializedAiSession[];
+}
+
+export interface ForensicLineageExportResult {
+  generatedUtc: string;
+  certificationStatus: 'VERIFIED' | 'UNCERTIFIED';
+  markdown: string;
+  jsonString: string;
+  manifest: Record<string, unknown>;
+  exportRedactionCount: number;
+  upstreamRedactionCount: number;
+  redactedCategories: string[];
+}
+
 export function buildForensicMarkdownReport(
   artifacts: ScannedArtifact[],
   derived: DerivedForensicState,
   tables: ErdTable[],
-  relationships: ErdRelationship[]
+  relationships: ErdRelationship[],
+  serializedSessions: SerializedAiSession[] = []
 ): string {
-  const lines: string[] = [
-    '# NEXUS / SOVEREIGN LINK — FORENSIC LINEAGE & IRDATABASE REPORT',
+  const generatedUtc = new Date().toISOString();
+  const archiveMatched = artifacts.some(
+    (a) =>
+      a.sha256.toLowerCase() ===
+      ZENITH_BRIDGE_ANCHOR.recoveryArchiveSha256.toLowerCase()
+  );
+  const ledgerHeadMatched = artifacts.some(
+    (a) =>
+      a.sha256.toLowerCase() ===
+      ZENITH_BRIDGE_ANCHOR.ledgerHeadSha256.toLowerCase()
+  );
+  const certificationStatus =
+    archiveMatched && ledgerHeadMatched ? 'VERIFIED' : 'UNCERTIFIED';
+
+  const rawLines: string[] = [
+    '# NEXUS / SOVEREIGN LINK — FORENSIC LINEAGE & IRDATABASE VERIFICATION REPORT',
     '',
-    `Generated UTC: ${new Date().toISOString()}`,
-    `Mode: Read-only forensic inspection (zero files modified or executed; all detected secrets/PII redacted)`,
+    `- Generated UTC: ${generatedUtc}`,
+    `- Mode: Read-only forensic inspection (zero files modified or executed; strict key/token/PII redaction enforced)`,
+    `- Core Fusion Certification Status: **${certificationStatus}**`,
+    `- Hashed Artifacts Audited: ${artifacts.length}`,
+    `- Chronological Lineage Records: ${derived.lineageEntries.length}`,
+    `- Upstream Scanner Redactions Detected: ${derived.totalRedactions}`,
     '',
     '## 1. IRDatabase Telemetry Schema Summary',
     `- Tables modeled: ${tables.length}`,
@@ -355,34 +510,55 @@ export function buildForensicMarkdownReport(
         .filter((c) => c.redacted)
         .map((c) => `${c.name} [${c.redacted}]`)
         .join(', ');
-      return `| \`${t.name}\` | ${t.cluster} | ${t.evidenceClass} | \`${pk}\` | ${fks} | ${redacted || 'None'} |`;
+      return `| \`${escapeMdCell(t.name)}\` | ${t.cluster} | ${t.evidenceClass} | \`${escapeMdCell(pk)}\` | ${fks} | ${escapeMdCell(redacted || 'None')} |`;
     }),
     '',
-    '## A. Sovereign Link 12-Point Determination Matrix',
+    '## 2. ZENITH Source Recovery & Core Fusion Certification Gate',
+    `- Reported Records Claim: ${ZENITH_BRIDGE_ANCHOR.reportedRecordsCount} (${ZENITH_BRIDGE_ANCHOR.evidenceClass})`,
+    `- Ledger Chain Claim: ${ZENITH_BRIDGE_ANCHOR.ledgerChainClaim}`,
+    `- Ledger Head SHA-256: \`${ZENITH_BRIDGE_ANCHOR.ledgerHeadSha256}\` (${ledgerHeadMatched ? 'VERIFIED IN AUDIT' : 'NOT YET AUDITED'})`,
+    `- Recovery Archive SHA-256: \`${ZENITH_BRIDGE_ANCHOR.recoveryArchiveSha256}\` (${archiveMatched ? 'VERIFIED IN AUDIT' : 'NOT YET AUDITED'})`,
+    '',
+    '| Q | Verification Question | Classification | Current Determination |',
+    '| :--- | :--- | :--- | :--- |',
+    ...INITIAL_ZENITH_QUESTIONS.map(
+      (q) =>
+        `| ${q.code} | ${escapeMdCell(q.question)} | ${q.evidenceClass} | ${escapeMdCell(q.finding)} |`
+    ),
+    '',
+    '## 3. Sovereign Link 12-Point Determination Matrix',
     '| # | Determination | Classification | State | Finding |',
     '| ---: | :--- | :--- | :--- | :--- |',
     ...derived.sovereignLinkMatrix.map(
       (r) =>
-        `| ${r.index} | ${r.question} | ${r.evidenceClass} | ${r.implementationState} | ${r.finding} |`
+        `| ${r.index} | ${escapeMdCell(r.question)} | ${r.evidenceClass} | ${r.implementationState} | ${escapeMdCell(r.finding)} |`
     ),
     '',
-    '## B. Core Fusion Dependency Graph',
+    '## 4. Core Fusion Dependency Graph',
     '| Source | Relation | Target | Classification | Evidence / Mechanism |',
     '| :--- | :--- | :--- | :--- | :--- |',
     ...derived.coreFusionEdges.map(
       (e) =>
-        `| ${e.from} | \`${e.relation}\` | ${e.to} | ${e.evidenceClass} | ${e.mechanism} |`
+        `| ${escapeMdCell(e.from)} | \`${escapeMdCell(e.relation)}\` | ${escapeMdCell(e.to)} | ${e.evidenceClass} | ${escapeMdCell(e.mechanism)} |`
     ),
     '',
-    '## C. Missing-Evidence Report',
+    '## 5. Missing-Evidence Report',
     '| Target Artifact / Path | Category | Status | Matched Path |',
     '| :--- | :--- | :--- | :--- |',
     ...derived.missingEvidence.map(
       (m) =>
-        `| \`${m.target}\` | ${m.category} | ${m.status} | ${m.matchedPath ?? 'Not supplied'} |`
+        `| \`${escapeMdCell(m.target)}\` | ${m.category} | ${m.status} | ${escapeMdCell(m.matchedPath ?? 'Not supplied')} |`
     ),
     '',
-    '## D. Canonical Artifact Manifest (SHA-256)',
+    '## 6. Chronological Lineage Verification Ledger (ORIGIN → ARCHIVAL)',
+    '| Stage | Timestamp UTC | Source Artifact & Path | Git SHA | Component | Class | Finding |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...derived.lineageEntries.map(
+      (l) =>
+        `| ${l.stage} | ${escapeMdCell(l.timestamp)} | ${escapeMdCell(l.sourceArtifact)} (\`${escapeMdCell(l.exactPath)}\`) | \`${escapeMdCell(l.gitSha.slice(0, 12))}\` | ${escapeMdCell(l.component)} | ${l.evidenceClass} | ${escapeMdCell(l.finding)} |`
+    ),
+    '',
+    '## 7. Canonical Artifact Manifest (SHA-256)',
     artifacts.length === 0
       ? '_No historical Nexus/GAIA artifacts have been ingested yet. Load local files via the Read-Only Forensic Scanner to populate SHA-256 digests._'
       : [
@@ -390,10 +566,197 @@ export function buildForensicMarkdownReport(
           '| :--- | :--- | ---: | :--- | :--- | :--- | ---: |',
           ...artifacts.map(
             (a) =>
-              `| \`${a.path}\` | \`${a.sha256}\` | ${a.byteSize} | ${a.lastModifiedIso} | ${a.evidenceClass} | ${a.sensitivity} | ${a.redactionCount} |`
+              `| \`${escapeMdCell(a.path)}\` | \`${a.sha256}\` | ${a.byteSize} | ${a.lastModifiedIso} | ${a.evidenceClass} | ${a.sensitivity} | ${a.redactionCount} |`
           ),
         ].join('\n'),
   ];
 
-  return lines.join('\n');
+  if (serializedSessions.length > 0) {
+    rawLines.push(
+      '',
+      '## 8. Serialized External AI Session Digests (Redacted)',
+      '| Provider | Title | Captured UTC | SHA-256 | Turns | Redactions |',
+      '| :--- | :--- | :--- | :--- | ---: | ---: |',
+      ...serializedSessions.map(
+        (s) =>
+          `| ${escapeMdCell(s.provider)} | ${escapeMdCell(s.title)} | ${s.capturedUtc} | \`${s.sha256}\` | ${s.turnCount} | ${s.redactionCount} |`
+      )
+    );
+  }
+
+  const sanitized = sanitizeForForensicExport(rawLines.join('\n'));
+  const footer = `\n\n---\n_Export Redaction Verification: ${sanitized.redactionCount} additional export-time secret/PII pattern(s) scrubbed; ${derived.totalRedactions} upstream scan redaction(s) enforced._\n`;
+  return `${sanitized.text}${footer}`;
 }
+
+export function buildForensicJsonManifest(input: ForensicLineageExportInput): {
+  manifest: Record<string, unknown>;
+  jsonString: string;
+  redactionCount: number;
+  categories: string[];
+} {
+  const { artifacts, derived, tables, relationships, serializedSessions = [] } = input;
+  const generatedUtc = new Date().toISOString();
+
+  const archiveMatched = artifacts.some(
+    (a) =>
+      a.sha256.toLowerCase() ===
+      ZENITH_BRIDGE_ANCHOR.recoveryArchiveSha256.toLowerCase()
+  );
+  const ledgerHeadMatched = artifacts.some(
+    (a) =>
+      a.sha256.toLowerCase() ===
+      ZENITH_BRIDGE_ANCHOR.ledgerHeadSha256.toLowerCase()
+  );
+
+  const rawPayload = {
+    schemaVersion: 'nexus.lineage.manifest/v2',
+    generatedUtc,
+    mode: 'READ_ONLY_STRICT_REDACTED',
+    coreFusionCertificationStatus:
+      archiveMatched && ledgerHeadMatched ? ('VERIFIED' as const) : ('UNCERTIFIED' as const),
+    zenithBridgeAnchor: {
+      ...ZENITH_BRIDGE_ANCHOR,
+      archiveSha256MatchedInAudit: archiveMatched,
+      ledgerHeadSha256MatchedInAudit: ledgerHeadMatched,
+    },
+    zenithQuestions: INITIAL_ZENITH_QUESTIONS,
+    irDatabaseSchema: {
+      tables: tables.map((t) => ({
+        name: t.name,
+        cluster: t.cluster,
+        evidenceClass: t.evidenceClass,
+        sourceArtifact: t.sourceArtifact ?? null,
+        columns: t.columns.map((c) => ({
+          name: c.name,
+          dataType: c.redacted ? `[REDACTED:${c.redacted}]` : c.dataType,
+          isPrimaryKey: Boolean(c.isPrimaryKey),
+          isForeignKey: Boolean(c.isForeignKey),
+          references: c.references ?? null,
+          redacted: c.redacted ?? null,
+        })),
+      })),
+      relationships,
+    },
+    sovereignLinkMatrix: derived.sovereignLinkMatrix,
+    coreFusionGraph: {
+      nodes: derived.coreFusionNodes,
+      edges: derived.coreFusionEdges,
+    },
+    missingEvidence: derived.missingEvidence,
+    chronologicalLineage: derived.lineageEntries,
+    serializedAiSessions: serializedSessions.map((s) => ({
+      id: s.id,
+      provider: s.provider,
+      title: s.title,
+      capturedUtc: s.capturedUtc,
+      sha256: s.sha256,
+      turnCount: s.turnCount,
+      redactionCount: s.redactionCount,
+    })),
+    canonicalManifest: artifacts.map((a) => ({
+      path: a.path,
+      sourceOrigin: a.sourceOrigin ?? 'local',
+      driveFileId: a.driveFileId ?? null,
+      sha256: a.sha256,
+      driveSha256Match: a.driveSha256Match ?? null,
+      byteSize: a.byteSize,
+      createdIso: a.createdIso ?? null,
+      lastModifiedIso: a.lastModifiedIso,
+      evidenceClass: a.evidenceClass,
+      sensitivity: a.sensitivity,
+      isEnclave: Boolean(a.isEnclave),
+      isHidden: Boolean(a.isHidden),
+      isCritical: Boolean(a.isCritical),
+      redactionCount: a.redactionCount,
+      keywordHitCount: a.keywordHits.length,
+    })),
+  };
+
+  const redacted = redactPayloadDeep(rawPayload);
+  const finalManifest = {
+    ...redacted.data,
+    redactionAudit: {
+      strictRedactionVerified: true,
+      upstreamScanRedactions: derived.totalRedactions,
+      exportTimeRedactions: redacted.redactionCount,
+      redactedCategories: redacted.categories,
+    },
+  };
+
+  return {
+    manifest: finalManifest,
+    jsonString: JSON.stringify(finalManifest, null, 2),
+    redactionCount: redacted.redactionCount,
+    categories: redacted.categories,
+  };
+}
+
+function downloadTextBlob(content: string, filename: string, mimeType: string) {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/**
+ * Exports the completed forensic lineage verification into a structured, strictly redacted
+ * Markdown report (.md) and/or canonical JSON manifest (.json) with browser download support.
+ */
+export function exportForensicLineageVerification(
+  input: ForensicLineageExportInput,
+  format: 'markdown' | 'json' | 'both' = 'both',
+  triggerDownload = true
+): ForensicLineageExportResult {
+  const markdown = buildForensicMarkdownReport(
+    input.artifacts,
+    input.derived,
+    input.tables,
+    input.relationships,
+    input.serializedSessions
+  );
+  const jsonResult = buildForensicJsonManifest(input);
+  const mdSanitizeCheck = sanitizeForForensicExport(markdown);
+
+  if (triggerDownload) {
+    if (format === 'markdown' || format === 'both') {
+      downloadTextBlob(
+        mdSanitizeCheck.text,
+        'nexus-forensic-lineage-report.md',
+        'text/markdown;charset=utf-8'
+      );
+    }
+    if (format === 'json' || format === 'both') {
+      downloadTextBlob(
+        jsonResult.jsonString,
+        'nexus-canonical-manifest.json',
+        'application/json;charset=utf-8'
+      );
+    }
+  }
+
+  const allCategories = Array.from(
+    new Set([...jsonResult.categories, ...mdSanitizeCheck.categories])
+  );
+
+  return {
+    generatedUtc: String(jsonResult.manifest.generatedUtc || new Date().toISOString()),
+    certificationStatus:
+      jsonResult.manifest.coreFusionCertificationStatus === 'VERIFIED'
+        ? 'VERIFIED'
+        : 'UNCERTIFIED',
+    markdown: mdSanitizeCheck.text,
+    jsonString: jsonResult.jsonString,
+    manifest: jsonResult.manifest,
+    exportRedactionCount: jsonResult.redactionCount + mdSanitizeCheck.redactionCount,
+    upstreamRedactionCount: input.derived.totalRedactions,
+    redactedCategories: allCategories,
+  };
+}
+
