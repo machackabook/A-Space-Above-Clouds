@@ -11,6 +11,7 @@ import {
   Download,
   FileCode2,
   FileSearch,
+  Fingerprint,
   GitBranch,
   Globe,
   HardDrive,
@@ -20,6 +21,7 @@ import {
   Monitor,
   Network,
   Package,
+  Presentation,
   QrCode,
   RefreshCw,
   Server,
@@ -68,6 +70,11 @@ import {
 import { WorkspaceHubView } from './components/WorkspaceHubView';
 import { XjtermStudioView } from './components/XjtermStudioView';
 import { UniversalPackageManagerView } from './components/UniversalPackageManagerView';
+import { EnclaveFusionStudioView } from './components/EnclaveFusionStudioView';
+import { UnifiedProfile3FAView } from './components/UnifiedProfile3FAView';
+import { AlwaysOnCompanionDock } from './components/AlwaysOnCompanionDock';
+import { MobileNavDrawer } from './components/MobileNavDrawer';
+import { PersistentTetheredDeviceDock } from './components/TetheredDeviceMirrorPanel';
 import {
   INITIAL_ZENITH_QUESTIONS,
   ZENITH_BRIDGE_ANCHOR,
@@ -100,6 +107,7 @@ import {
 import {
   mergeObservedTablesIntoErd,
   redactSensitiveText,
+  registerDatapoolExclusionValue,
   scanFilesReadOnly,
 } from './utils/forensicScanner';
 import {
@@ -145,6 +153,20 @@ import {
   loadGaiaPackages,
   saveGaiaPackage,
 } from './utils/universalPackageFirestore';
+import {
+  CompanionMemoryRecord,
+  createDefaultUnifiedProfile,
+  deleteCompanionMemory,
+  deleteEnclaveFusion,
+  EnclaveFusionRecord,
+  loadCompanionMemories,
+  loadEnclaveFusions,
+  loadUnifiedUserProfile,
+  saveCompanionMemory,
+  saveEnclaveFusion,
+  saveUnifiedUserProfile,
+  UnifiedUserProfileRecord,
+} from './utils/identityProfileFirestore';
 
 const ACCENT_NAV_ACTIVE_CLASS: Record<AppAccentTheme, string> = {
   slate: 'bg-slate-900 text-white',
@@ -281,6 +303,20 @@ const NAV_ITEMS: NavItem[] = [
     breadcrumb: 'Universal Package Manager & Dynamic Code Structuring System',
     group: 'studio',
     icon: Package,
+  },
+  {
+    id: 'enclave-fusion',
+    label: 'Enclave ZIP Fusion',
+    breadcrumb: 'Multi-ZIP Enclave Compiler & Interactive Walkthrough Studio',
+    group: 'studio',
+    icon: Presentation,
+  },
+  {
+    id: 'identity-3fa',
+    label: 'Profile, 3FA & Companion',
+    breadcrumb: 'Unified Profile, Phone + Voice 3FA & Matching 7-Digit AI Companion',
+    group: 'studio',
+    icon: Fingerprint,
   },
   {
     id: 'sovereign-link',
@@ -462,6 +498,7 @@ export default function App() {
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [enclaveMirrorSignal, setEnclaveMirrorSignal] = useState(0);
   const [installHubOpen, setInstallHubOpen] = useState(false);
 
   // Stagehand OffscreenCanvas Side Panel & Cross-Lab handoff state
@@ -516,6 +553,253 @@ export default function App() {
       active = false;
     };
   }, [authUser?.uid]);
+
+  // Unified User Profile, 3FA Biometric Clearance, 7-Digit AI Companion Permanent Memory & Enclave Fusions
+  const [unifiedProfile, setUnifiedProfile] = useState<UnifiedUserProfileRecord | null>(null);
+  const [companionMemories, setCompanionMemories] = useState<CompanionMemoryRecord[]>([]);
+  const [savedEnclaveFusions, setSavedEnclaveFusions] = useState<EnclaveFusionRecord[]>([]);
+  const [isLoadingIdentity, setIsLoadingIdentity] = useState(false);
+  const [isLoadingFusions, setIsLoadingFusions] = useState(false);
+  const [threeFaAssuranceToken, setThreeFaAssuranceToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    const uid = authUser?.uid;
+    const email = authUser?.email;
+    if (!uid || !email) {
+      setUnifiedProfile(null);
+      setCompanionMemories([]);
+      setSavedEnclaveFusions([]);
+      setThreeFaAssuranceToken(null);
+      return;
+    }
+
+    let active = true;
+    setIsLoadingIdentity(true);
+    setIsLoadingFusions(true);
+
+    Promise.all([
+      loadUnifiedUserProfile(uid).catch(() => null),
+      loadCompanionMemories(uid).catch(() => []),
+      loadEnclaveFusions(uid).catch(() => []),
+    ])
+      .then(async ([loadedProfile, loadedMemories, loadedFusions]) => {
+        if (!active) return;
+        let resolvedProfile = loadedProfile;
+        if (!resolvedProfile) {
+          resolvedProfile = createDefaultUnifiedProfile({
+            ownerId: uid,
+            email,
+            displayName: authUser.displayName,
+          });
+          // Persist initial matching 7-digit profile binding to Firestore
+          await saveUnifiedUserProfile(uid, resolvedProfile).catch(() => {});
+        }
+        if (!active) return;
+        setUnifiedProfile(resolvedProfile);
+        setCompanionMemories(loadedMemories);
+        setSavedEnclaveFusions(loadedFusions);
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoadingIdentity(false);
+          setIsLoadingFusions(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authUser?.uid, authUser?.email, authUser?.displayName]);
+
+  const handleSaveUnifiedProfile = async (next: UnifiedUserProfileRecord) => {
+    if (!authUser?.uid) return;
+    await saveUnifiedUserProfile(authUser.uid, next);
+    setUnifiedProfile({
+      ...next,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleAddCompanionMemory = async (
+    memory: Omit<CompanionMemoryRecord, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
+  ) => {
+    if (!authUser?.uid) return;
+    const id = `cmem-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const savedId = await saveCompanionMemory(authUser.uid, {
+      id,
+      ownerId: authUser.uid,
+      ...memory,
+    });
+    const now = new Date().toISOString();
+    const record: CompanionMemoryRecord = {
+      id: savedId,
+      ownerId: authUser.uid,
+      ...memory,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setCompanionMemories((prev) =>
+      [record, ...prev.filter((m) => m.id !== savedId)].sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.updatedAt > a.updatedAt ? 1 : -1;
+      })
+    );
+  };
+
+  const handleTogglePinCompanionMemory = async (memory: CompanionMemoryRecord) => {
+    if (!authUser?.uid) return;
+    const toggled: CompanionMemoryRecord = {
+      ...memory,
+      pinned: !memory.pinned,
+      updatedAt: new Date().toISOString(),
+    };
+    await saveCompanionMemory(authUser.uid, toggled);
+    setCompanionMemories((prev) =>
+      prev
+        .map((m) => (m.id === memory.id ? toggled : m))
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return b.updatedAt > a.updatedAt ? 1 : -1;
+        })
+    );
+  };
+
+  useEffect(() => {
+    if (!unifiedProfile) return;
+    if (unifiedProfile.primarySixDigitNumber) {
+      registerDatapoolExclusionValue(
+        'profile-founder-6d',
+        unifiedProfile.primarySixDigitNumber,
+        'Founder 6-Digit Numeral'
+      );
+    }
+    if (unifiedProfile.companionNumber) {
+      registerDatapoolExclusionValue(
+        'profile-companion-numeral',
+        unifiedProfile.companionNumber,
+        'Linked Companion / Google Voice Numeral'
+      );
+    }
+    if (unifiedProfile.googleVoiceNumber) {
+      registerDatapoolExclusionValue(
+        'profile-google-voice',
+        unifiedProfile.googleVoiceNumber,
+        'Google Voice Number'
+      );
+    }
+  }, [
+    unifiedProfile?.primarySixDigitNumber,
+    unifiedProfile?.companionNumber,
+    unifiedProfile?.googleVoiceNumber,
+  ]);
+
+  const handleDeleteCompanionMemory = async (memoryId: string) => {
+    if (!authUser?.uid) return;
+    await deleteCompanionMemory(authUser.uid, memoryId);
+    setCompanionMemories((prev) => prev.filter((m) => m.id !== memoryId));
+  };
+
+  const handlePurgeDatapool = async (): Promise<{
+    memoriesScrubbed: number;
+    snapshotsScrubbed: number;
+    totalRedactions: number;
+  }> => {
+    let memoriesScrubbed = 0;
+    let snapshotsScrubbed = 0;
+    let totalRedactions = 0;
+
+    // 1. Scrub all permanent AI companion memories and persist modified records
+    const updatedMemories: CompanionMemoryRecord[] = [];
+    for (const mem of companionMemories) {
+      const titleRes = redactSensitiveText(mem.title);
+      const contentRes = redactSensitiveText(mem.content);
+      let tagCount = 0;
+      const scrubbedTags = mem.tags.map((tag) => {
+        const tRes = redactSensitiveText(tag);
+        tagCount += tRes.redactionCount;
+        return tRes.text;
+      });
+      const memCount = titleRes.redactionCount + contentRes.redactionCount + tagCount;
+      if (memCount > 0) {
+        memoriesScrubbed += 1;
+        totalRedactions += memCount;
+        const scrubbed: CompanionMemoryRecord = {
+          ...mem,
+          title: titleRes.text,
+          content: contentRes.text,
+          tags: scrubbedTags,
+          updatedAt: new Date().toISOString(),
+        };
+        updatedMemories.push(scrubbed);
+        if (authUser?.uid) {
+          await saveCompanionMemory(authUser.uid, scrubbed).catch(() => {});
+        }
+      } else {
+        updatedMemories.push(mem);
+      }
+    }
+    if (memoriesScrubbed > 0) {
+      setCompanionMemories(updatedMemories);
+    }
+
+    // 2. Scrub all BFCache/MHTML archived tab snapshots and sync local cache
+    const updatedSnapshots: TabMemorySnapshot[] = memorySnapshots.map((snap) => {
+      const titleRes = redactSensitiveText(snap.title);
+      const textRes = redactSensitiveText(snap.textIndex);
+      const htmlRes = redactSensitiveText(snap.htmlSnapshot);
+      const mhtmlRes = redactSensitiveText(snap.mhtmlContent);
+      const snapCount =
+        titleRes.redactionCount +
+        textRes.redactionCount +
+        htmlRes.redactionCount +
+        mhtmlRes.redactionCount;
+      if (snapCount > 0) {
+        snapshotsScrubbed += 1;
+        totalRedactions += snapCount;
+        return {
+          ...snap,
+          title: titleRes.text,
+          textIndex: textRes.text,
+          htmlSnapshot: htmlRes.text,
+          mhtmlContent: mhtmlRes.text,
+        };
+      }
+      return snap;
+    });
+    if (snapshotsScrubbed > 0) {
+      setMemorySnapshots(updatedSnapshots);
+      saveLocalArchiveCache(updatedSnapshots);
+    }
+
+    return {
+      memoriesScrubbed,
+      snapshotsScrubbed,
+      totalRedactions,
+    };
+  };
+
+  const handleSaveEnclaveFusion = async (
+    fusion: Omit<EnclaveFusionRecord, 'createdAt' | 'updatedAt'>
+  ): Promise<string> => {
+    if (!authUser?.uid) throw new Error('Sign in with Google to save Enclave fusions.');
+    const savedId = await saveEnclaveFusion(authUser.uid, fusion);
+    const now = new Date().toISOString();
+    const record: EnclaveFusionRecord = {
+      ...fusion,
+      id: savedId,
+      ownerId: authUser.uid,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setSavedEnclaveFusions((prev) => [record, ...prev.filter((f) => f.id !== savedId)]);
+    return savedId;
+  };
+
+  const handleDeleteEnclaveFusion = async (fusionId: string) => {
+    if (!authUser?.uid) return;
+    await deleteEnclaveFusion(authUser.uid, fusionId);
+    setSavedEnclaveFusions((prev) => prev.filter((f) => f.id !== fusionId));
+  };
 
   const handleApplyAppMutation = async (patch: LiveAppMutationPatch) => {
     const validTabIds = new Set<string>(NAV_ITEMS.map((i) => i.id));
@@ -1520,7 +1804,15 @@ export default function App() {
                           ? installedPackages.length > 0
                             ? String(installedPackages.length)
                             : null
-                          : null;
+                          : item.id === 'enclave-fusion'
+                            ? savedEnclaveFusions.length > 0
+                              ? String(savedEnclaveFusions.length)
+                              : null
+                            : item.id === 'identity-3fa'
+                              ? unifiedProfile
+                                ? `${unifiedProfile.factorsCompleted}/3`
+                                : null
+                              : null;
 
     return (
       <button
@@ -1725,18 +2017,13 @@ export default function App() {
         {renderSidebarContent()}
       </aside>
 
-      {/* Mobile Drawer Sidebar */}
-      {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 md:hidden flex">
-          <div className="w-[260px] h-full">{renderSidebarContent()}</div>
-          <button
-            type="button"
-            aria-label="Dismiss navigation overlay"
-            onClick={() => setMobileNavOpen(false)}
-            className="flex-1 bg-slate-900/40 cursor-pointer"
-          />
-        </div>
-      )}
+      {/* Mobile Drawer Sidebar with Smooth Backdrop Blur & Swipe-to-Dismiss */}
+      <MobileNavDrawer
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+      >
+        {renderSidebarContent()}
+      </MobileNavDrawer>
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
@@ -1972,6 +2259,7 @@ export default function App() {
                 <EnclaveDeviceDriveView
                   authUser={authUser}
                   accessToken={accessToken}
+                  openMirrorSignal={enclaveMirrorSignal}
                   onSignIn={handleGoogleSignIn}
                   onReconnectDrive={handleReconnectDrive}
                 />
@@ -2242,6 +2530,38 @@ export default function App() {
               />
             )}
 
+            {activeTab === 'enclave-fusion' && (
+              <EnclaveFusionStudioView
+                firebaseUser={authUser}
+                profile={unifiedProfile}
+                memories={companionMemories}
+                installedPackages={installedPackages}
+                savedFusions={savedEnclaveFusions}
+                isLoadingFusions={isLoadingFusions}
+                onSignIn={handleGoogleSignIn}
+                onSaveFusion={handleSaveEnclaveFusion}
+                onDeleteFusion={handleDeleteEnclaveFusion}
+                onAddCompanionMemory={handleAddCompanionMemory}
+              />
+            )}
+
+            {activeTab === 'identity-3fa' && (
+              <UnifiedProfile3FAView
+                firebaseUser={authUser}
+                profile={unifiedProfile}
+                memories={companionMemories}
+                isLoadingProfile={isLoadingIdentity}
+                assuranceToken={threeFaAssuranceToken}
+                onSignIn={handleGoogleSignIn}
+                onSaveProfile={handleSaveUnifiedProfile}
+                onAddMemory={handleAddCompanionMemory}
+                onTogglePinMemory={handleTogglePinCompanionMemory}
+                onDeleteMemory={handleDeleteCompanionMemory}
+                onPurgeDatapool={handlePurgeDatapool}
+                onAssuranceTokenIssued={setThreeFaAssuranceToken}
+              />
+            )}
+
             {activeTab === 'sovereign-link' && (
               <SovereignLinkView
                 matrix={derived.sovereignLinkMatrix}
@@ -2399,6 +2719,23 @@ export default function App() {
           chapters: chapters.length,
           operatorEmail: authUser?.email ?? null,
           exportedUtc: new Date().toISOString(),
+        }}
+      />
+
+      <AlwaysOnCompanionDock
+        firebaseUser={authUser}
+        profile={unifiedProfile}
+        memories={companionMemories}
+        onOpenIdentityHub={() => setActiveTab('identity-3fa')}
+        onAddMemory={handleAddCompanionMemory}
+      />
+
+      <PersistentTetheredDeviceDock
+        authUser={authUser}
+        isOnEnclaveTab={activeTab === 'enclave-drive'}
+        onOpenFullMirror={() => {
+          setActiveTab('enclave-drive');
+          setEnclaveMirrorSignal((n) => n + 1);
         }}
       />
 

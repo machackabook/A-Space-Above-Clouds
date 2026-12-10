@@ -96,6 +96,75 @@ const REDACTION_RULES: RedactionRule[] = [
   },
 ];
 
+interface CustomExclusionRule {
+  id: string;
+  category: RedactionCategory;
+  replacement: string;
+  regexes: RegExp[];
+}
+
+const activeDatapoolExclusions = new Map<string, CustomExclusionRule>();
+
+function escapeRegexLiteral(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildClientDigitPermutations(digits: string): RegExp[] {
+  const regexes: RegExp[] = [];
+  if (digits.length < 4) return regexes;
+  regexes.push(new RegExp(escapeRegexLiteral(digits), 'g'));
+  if (digits.length === 9) {
+    const p1 = digits.slice(0, 3);
+    const p2 = digits.slice(3, 5);
+    const p3 = digits.slice(5);
+    regexes.push(new RegExp(`${p1}[\\s.-]*${p2}[\\s.-]*${p3}`, 'g'));
+  } else if (digits.length === 10) {
+    const a = digits.slice(0, 3);
+    const b = digits.slice(3, 6);
+    const c = digits.slice(6);
+    regexes.push(new RegExp(`(?:\\+?1[\\s.-]*)?\\(?${a}\\)?[\\s.-]*${b}[\\s.-]*${c}`, 'g'));
+    regexes.push(new RegExp(`${b}[\\s.-]*${c}`, 'g'));
+  } else if (digits.length === 7 || digits.length === 6) {
+    const a = digits.slice(0, 3);
+    const b = digits.slice(3);
+    regexes.push(new RegExp(`${a}[\\s.-]*${b}`, 'g'));
+  }
+  return regexes;
+}
+
+/**
+ * Registers volatile session-only datapool scrubbing rules so matching numeral/PII
+ * combinations are automatically deleted from any text entering or leaving the datapool.
+ * Raw values are never persisted to disk or Firestore.
+ */
+export function registerDatapoolExclusionValue(
+  id: string,
+  rawDigitsOrValue: string,
+  tagLabel: string,
+  category: RedactionCategory = 'PII'
+): void {
+  const digits = rawDigitsOrValue.replace(/[^0-9]/g, '');
+  if (digits.length < 4 || digits.length > 16) return;
+  activeDatapoolExclusions.set(id, {
+    id,
+    category,
+    replacement: `[PURGED_DATAPOOL — ${tagLabel}]`,
+    regexes: buildClientDigitPermutations(digits),
+  });
+}
+
+export function removeDatapoolExclusionValue(id: string): void {
+  activeDatapoolExclusions.delete(id);
+}
+
+export function clearDatapoolExclusionValues(): void {
+  activeDatapoolExclusions.clear();
+}
+
+export function getActiveDatapoolExclusionCount(): number {
+  return activeDatapoolExclusions.size;
+}
+
 export function redactSensitiveText(input: string): {
   text: string;
   redactionCount: number;
@@ -111,6 +180,17 @@ export function redactSensitiveText(input: string): {
       categories.add(rule.category);
       return rule.replacement;
     });
+  }
+
+  for (const custom of activeDatapoolExclusions.values()) {
+    for (const re of custom.regexes) {
+      re.lastIndex = 0;
+      output = output.replace(re, () => {
+        redactionCount += 1;
+        categories.add(custom.category);
+        return custom.replacement;
+      });
+    }
   }
 
   return { text: output, redactionCount, categories };

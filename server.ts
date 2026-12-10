@@ -30,6 +30,8 @@ import {
   registerGeminiSingularityRoutes,
   verifyFirebaseOperator,
 } from './server/geminiSingularityRoutes.js';
+import { registerIdentity3faRoutes } from './server/identity3faRoutes.js';
+import { registerEnclaveFusionRoutes } from './server/enclaveFusionRoutes.js';
 import { geminiKeyPool } from './server/keyPoolManager.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -383,6 +385,12 @@ async function startServer() {
 
   // ── Unified Gemini Singularity (Key-Pool Rotation, Sparks, Canvas, Media, Deep Research & AI Studio Sandbox) ──
   registerGeminiSingularityRoutes(app, __dirname);
+
+  // ── Unified Identity Profile, 3FA (Google Auth + Phone OTP + Voice Match Biometrics) & 7-Digit AI Companion ──
+  registerIdentity3faRoutes(app, getGeminiClient, __dirname);
+
+  // ── Enclave Multi-ZIP Fusion Compiler & Interactive Immersive Walkthrough Presenter ──
+  registerEnclaveFusionRoutes(app, getGeminiClient, __dirname);
 
   // ── 1. Multi-Turn Context-Triggered Gemini Router (Free-First, Seeded, 429 Recovery, Maps/Search/GitHub Open-Source Fallback) ──
   const handleContextRoutedChat = async (req: Request, res: Response) => {

@@ -357,6 +357,8 @@ export type ActiveTab =
   | 'three-arena'
   | 'memory-capsule'
   | 'package-manager'
+  | 'enclave-fusion'
+  | 'identity-3fa'
   | 'sovereign-link'
   | 'core-fusion'
   | 'missing-evidence'

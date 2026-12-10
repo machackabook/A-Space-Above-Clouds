@@ -752,6 +752,277 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "UnifiedUserProfile": {
+      "title": "UnifiedUserProfile",
+      "description": "Owner-only unified user identity profile, 3FA verification status (Google Auth, Phone OTP, Voice Match Biometrics), matching 6-digit founder & 7/10-digit Google Voice VoIP AI companion binding, OmniKey fingerprint, and datapool exclusion metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "handle": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "phoneMasked": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "phoneHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "phoneVerified": {
+          "type": "boolean"
+        },
+        "voiceEnrolled": {
+          "type": "boolean"
+        },
+        "voiceprintHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "voiceVectorJson": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "voiceMatchScore": {
+          "type": "number"
+        },
+        "voiceVerifiedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "factorsCompleted": {
+          "type": "integer"
+        },
+        "primarySixDigitNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[1-9][0-9]{5}$"
+        },
+        "companionNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[1-9][0-9]{5,9}$"
+        },
+        "googleVoiceNumber": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "reservedNumeralPools": {
+          "type": "array",
+          "description": "Up to 8 reserved numeral namespace identifiers (e.g., all-6-digit, all-7-digit)"
+        },
+        "omniKeyBound": {
+          "type": "boolean"
+        },
+        "omniKeyBindingFingerprint": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "datapoolExclusionCount": {
+          "type": "integer"
+        },
+        "datapoolExclusionHashesJson": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "alwaysOnAssistantEnabled": {
+          "type": "boolean"
+        },
+        "voipBridgeEnabled": {
+          "type": "boolean"
+        },
+        "companionName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "companionPersona": {
+          "type": "string",
+          "enum": ["architect", "analyst", "mentor", "concise"]
+        },
+        "companionVoice": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "handle",
+        "email",
+        "phoneVerified",
+        "voiceEnrolled",
+        "factorsCompleted",
+        "companionNumber",
+        "companionName",
+        "companionPersona",
+        "companionVoice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CompanionMemory": {
+      "title": "CompanionMemory",
+      "description": "Permanent non-expiring memory entry belonging to the user and their matching personalized AI companion.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companionNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[1-9][0-9]{5,9}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["identity", "preference", "project", "enclave_fusion", "fact", "conversation"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 6000
+        },
+        "importance": {
+          "type": "integer"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "sourceContext": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 10 short topic tags"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "companionNumber",
+        "category",
+        "title",
+        "content",
+        "importance",
+        "pinned",
+        "sourceContext",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EnclaveFusionApp": {
+      "title": "EnclaveFusionApp",
+      "description": "Multi-ZIP compiled unified Enclave application (such as Cryptic Mint Graphing Mining Application) with guided presentation walkthrough and conversational revision log.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "slug": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "sourcePackagesJson": {
+          "type": "string",
+          "maxLength": 24000
+        },
+        "unifiedHtml": {
+          "type": "string",
+          "maxLength": 180000
+        },
+        "walkthroughJson": {
+          "type": "string",
+          "maxLength": 36000
+        },
+        "conversationJson": {
+          "type": "string",
+          "maxLength": 48000
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "companionNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[1-9][0-9]{5,9}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "slug",
+        "summary",
+        "sourcePackagesJson",
+        "unifiedHtml",
+        "walkthroughJson",
+        "conversationJson",
+        "revision",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -798,6 +1069,18 @@
     "/users/{userId}/gaia_packages/{packageId}": {
       "schema": { "$ref": "#/entities/GaiaPackage" },
       "description": "Owner-scoped Universal Package Manager registry storing package manifests, config overrides, and structural remap maps."
+    },
+    "/users/{userId}/unified_profile/{profileId}": {
+      "schema": { "$ref": "#/entities/UnifiedUserProfile" },
+      "description": "Owner-only unified user profile, 3FA verification metadata, voice biometric hash, and matching 7-digit AI companion binding."
+    },
+    "/users/{userId}/companion_memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/CompanionMemory" },
+      "description": "Owner-scoped permanent AI companion memories bound to the matching 7-digit companion identifier."
+    },
+    "/users/{userId}/enclave_fusions/{fusionId}": {
+      "schema": { "$ref": "#/entities/EnclaveFusionApp" },
+      "description": "Owner-scoped multi-ZIP Enclave compiled applications with interactive walkthrough decks and conversational edit logs."
     }
   }
 }

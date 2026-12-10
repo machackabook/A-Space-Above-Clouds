@@ -508,5 +508,149 @@ service cloud.firestore {
         ]);
       allow delete: if isOwnerPath(userId) && isValidId(packageId) && existing().ownerId == request.auth.uid;
     }
+
+    function isValidReservedPoolList(data, key) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= 8 &&
+        data[key].hasOnly(['all-6-digit', 'all-7-digit', 'founder-137222', 'gvoice-5013969063', 'omnikey-bound', 'voip-direct'])
+      );
+    }
+
+    function isValidUnifiedUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'handle', 'email', 'phoneVerified', 'voiceEnrolled', 'factorsCompleted', 'companionNumber', 'companionName', 'companionPersona', 'companionVoice', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'displayName', 'handle', 'email', 'bio', 'phoneMasked', 'phoneHash', 'phoneVerified', 'voiceEnrolled', 'voiceprintHash', 'voiceVectorJson', 'voiceMatchScore', 'voiceVerifiedAt', 'factorsCompleted', 'primarySixDigitNumber', 'companionNumber', 'googleVoiceNumber', 'reservedNumeralPools', 'omniKeyBound', 'omniKeyBindingFingerprint', 'datapoolExclusionCount', 'datapoolExclusionHashesJson', 'alwaysOnAssistantEnabled', 'voipBridgeEnabled', 'companionName', 'companionPersona', 'companionVoice', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 64 && data.handle.matches('^[a-zA-Z0-9_.\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        isValidOptionalString(data, 'bio', 600) &&
+        isValidOptionalString(data, 'phoneMasked', 40) &&
+        isValidOptionalString(data, 'phoneHash', 128) &&
+        data.phoneVerified is bool &&
+        data.voiceEnrolled is bool &&
+        isValidOptionalString(data, 'voiceprintHash', 128) &&
+        isValidOptionalString(data, 'voiceVectorJson', 2000) &&
+        (!('voiceMatchScore' in data) || (data.voiceMatchScore is number && data.voiceMatchScore >= 0 && data.voiceMatchScore <= 1)) &&
+        isValidOptionalString(data, 'voiceVerifiedAt', 64) &&
+        data.factorsCompleted is int && data.factorsCompleted >= 1 && data.factorsCompleted <= 3 &&
+        (!('primarySixDigitNumber' in data) || (data.primarySixDigitNumber is string && data.primarySixDigitNumber.size() == 6 && data.primarySixDigitNumber.matches('^[1-9][0-9]{5}$'))) &&
+        data.companionNumber is string && data.companionNumber.size() >= 6 && data.companionNumber.size() <= 10 && data.companionNumber.matches('^[1-9][0-9]{5,9}$') &&
+        isValidOptionalString(data, 'googleVoiceNumber', 20) &&
+        isValidReservedPoolList(data, 'reservedNumeralPools') &&
+        (!('omniKeyBound' in data) || data.omniKeyBound is bool) &&
+        isValidOptionalString(data, 'omniKeyBindingFingerprint', 128) &&
+        (!('datapoolExclusionCount' in data) || (data.datapoolExclusionCount is int && data.datapoolExclusionCount >= 0 && data.datapoolExclusionCount <= 100)) &&
+        (!('datapoolExclusionHashesJson' in data) || (data.datapoolExclusionHashesJson is string && data.datapoolExclusionHashesJson.size() <= 4000 && !data.datapoolExclusionHashesJson.matches('.*[0-9]{3}-[0-9]{2}-[0-9]{4}.*'))) &&
+        (!('alwaysOnAssistantEnabled' in data) || data.alwaysOnAssistantEnabled is bool) &&
+        (!('voipBridgeEnabled' in data) || data.voipBridgeEnabled is bool) &&
+        data.companionName is string && data.companionName.size() >= 1 && data.companionName.size() <= 80 &&
+        data.companionPersona is string && data.companionPersona in ['architect', 'analyst', 'mentor', 'concise'] &&
+        data.companionVoice is string && data.companionVoice.size() >= 1 && data.companionVoice.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCompanionMemory(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'companionNumber', 'category', 'title', 'content', 'importance', 'pinned', 'sourceContext', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'companionNumber', 'category', 'title', 'content', 'importance', 'pinned', 'sourceContext', 'tags', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.companionNumber is string && data.companionNumber.size() >= 6 && data.companionNumber.size() <= 10 && data.companionNumber.matches('^[1-9][0-9]{5,9}$') &&
+        data.category is string && data.category in ['identity', 'preference', 'project', 'enclave_fusion', 'fact', 'conversation'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 6000 &&
+        data.importance is int && data.importance >= 1 && data.importance <= 5 &&
+        data.pinned is bool &&
+        data.sourceContext is string && data.sourceContext.size() >= 1 && data.sourceContext.size() <= 180 &&
+        isValidTagList(data, 'tags') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnclaveFusionApp(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'slug', 'summary', 'sourcePackagesJson', 'unifiedHtml', 'walkthroughJson', 'conversationJson', 'revision', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'slug', 'summary', 'sourcePackagesJson', 'unifiedHtml', 'walkthroughJson', 'conversationJson', 'revision', 'companionNumber', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9_\\-]+$') &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1200 &&
+        data.sourcePackagesJson is string && data.sourcePackagesJson.size() >= 2 && data.sourcePackagesJson.size() <= 24000 &&
+        data.unifiedHtml is string && data.unifiedHtml.size() >= 10 && data.unifiedHtml.size() <= 180000 &&
+        data.walkthroughJson is string && data.walkthroughJson.size() >= 2 && data.walkthroughJson.size() <= 36000 &&
+        data.conversationJson is string && data.conversationJson.size() >= 2 && data.conversationJson.size() <= 48000 &&
+        data.revision is int && data.revision >= 1 && data.revision <= 10000 &&
+        (!('companionNumber' in data) || (data.companionNumber is string && data.companionNumber.size() >= 6 && data.companionNumber.size() <= 10 && data.companionNumber.matches('^[1-9][0-9]{5,9}$'))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/unified_profile/{profileId} {
+      allow get: if isOwnerPath(userId) && isValidId(profileId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(profileId) &&
+        isValidUnifiedUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(profileId) &&
+        isValidUnifiedUserProfile(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'handle', 'bio', 'phoneMasked', 'phoneHash', 'phoneVerified', 'voiceEnrolled', 'voiceprintHash', 'voiceVectorJson', 'voiceMatchScore', 'voiceVerifiedAt', 'factorsCompleted', 'primarySixDigitNumber', 'companionNumber', 'googleVoiceNumber', 'reservedNumeralPools', 'omniKeyBound', 'omniKeyBindingFingerprint', 'datapoolExclusionCount', 'datapoolExclusionHashesJson', 'alwaysOnAssistantEnabled', 'voipBridgeEnabled', 'companionName', 'companionPersona', 'companionVoice', 'updatedAt'
+        ]);
+      allow delete: if isOwnerPath(userId) && isValidId(profileId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/companion_memories/{memoryId} {
+      allow get: if isOwnerPath(userId) && isValidId(memoryId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(memoryId) &&
+        isValidCompanionMemory(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(memoryId) &&
+        isValidCompanionMemory(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'companionNumber', 'category', 'title', 'content', 'importance', 'pinned', 'sourceContext', 'tags', 'updatedAt'
+        ]);
+      allow delete: if isOwnerPath(userId) && isValidId(memoryId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/enclave_fusions/{fusionId} {
+      allow get: if isOwnerPath(userId) && isValidId(fusionId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(fusionId) &&
+        isValidEnclaveFusionApp(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(fusionId) &&
+        isValidEnclaveFusionApp(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slug', 'summary', 'sourcePackagesJson', 'unifiedHtml', 'walkthroughJson', 'conversationJson', 'revision', 'companionNumber', 'updatedAt'
+        ]);
+      allow delete: if isOwnerPath(userId) && isValidId(fusionId) && existing().ownerId == request.auth.uid;
+    }
   }
 }

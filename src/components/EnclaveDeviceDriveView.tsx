@@ -14,6 +14,7 @@ import {
   HardDrive,
   KeyRound,
   Lock,
+  Monitor,
   Play,
   Plus,
   RefreshCw,
@@ -49,15 +50,18 @@ import {
   SecretRbacScope,
   testGaiaFirestoreConnection,
 } from '../utils/gaiaFirestore';
+import { TetheredDeviceMirrorPanel } from './TetheredDeviceMirrorPanel';
+import { useTetheredAdb } from '../utils/tetheredAdbContext';
 
 interface EnclaveDeviceDriveViewProps {
   authUser: User | null;
   accessToken: string | null;
+  openMirrorSignal?: number;
   onSignIn: () => void;
   onReconnectDrive: () => void;
 }
 
-type EnclaveSubTab = 'adb' | 'metrics' | 'drive' | 'vault';
+type EnclaveSubTab = 'adb' | 'mirror' | 'metrics' | 'drive' | 'vault';
 
 interface DeviceMetricPoint {
   timestamp: string;
@@ -208,10 +212,18 @@ const CLEANUP_TARGET_LABELS: Record<CleanupTarget, string> = {
 export const EnclaveDeviceDriveView: React.FC<EnclaveDeviceDriveViewProps> = ({
   authUser,
   accessToken,
+  openMirrorSignal,
   onSignIn,
   onReconnectDrive,
 }) => {
+  const { startTether } = useTetheredAdb();
   const [subTab, setSubTab] = useState<EnclaveSubTab>('adb');
+
+  useEffect(() => {
+    if (openMirrorSignal && openMirrorSignal > 0) {
+      setSubTab('mirror');
+    }
+  }, [openMirrorSignal]);
   const [banner, setBanner] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(
     null
   );
@@ -1069,6 +1081,7 @@ export const EnclaveDeviceDriveView: React.FC<EnclaveDeviceDriveViewProps> = ({
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: 'adb', label: 'USB & Wireless ADB', icon: Smartphone },
+    { id: 'mirror', label: 'Live Screen & Wi-Fi CLI', icon: Monitor },
     { id: 'metrics', label: 'Metrics & Cache Cleanup', icon: Activity },
     { id: 'drive', label: 'Network Drive, RBAC & DLP', icon: HardDrive },
     { id: 'vault', label: 'Drive Env & GemGem Vault', icon: KeyRound },
@@ -1459,14 +1472,28 @@ export const EnclaveDeviceDriveView: React.FC<EnclaveDeviceDriveViewProps> = ({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {dev.status === 'approved' && authUser && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDeviceUuid(dev.uuid);
+                                setSubTab('mirror');
+                                void startTether(dev.uuid, authUser);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium bg-slate-900 text-white rounded hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                            >
+                              <Monitor className="w-3 h-3" />
+                              Tether Screen & CLI
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
                               setSelectedDeviceUuid(dev.uuid);
                               setSubTab('metrics');
                             }}
-                            className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 rounded text-slate-700 hover:bg-white cursor-pointer"
+                            className="px-2.5 py-1 text-[11px] font-medium border border-slate-300 rounded text-slate-700 hover:bg-white cursor-pointer whitespace-nowrap"
                           >
                             Metrics & Cleanup
                           </button>
@@ -1574,6 +1601,18 @@ export const EnclaveDeviceDriveView: React.FC<EnclaveDeviceDriveViewProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════════════════ */}
+      {/* TAB 1B: LIVE DEVICE SCREEN MIRROR & PERSISTENT WI-FI ADB CLI STREAM     */}
+      {/* ═══════════════════════════════════════════════════════════════════════ */}
+      {authUser && subTab === 'mirror' && (
+        <TetheredDeviceMirrorPanel
+          authUser={authUser}
+          devices={devices}
+          selectedDeviceUuid={selectedDeviceUuid}
+          onSelectDeviceUuid={setSelectedDeviceUuid}
+        />
       )}
 
       {/* ═══════════════════════════════════════════════════════════════════════ */}
