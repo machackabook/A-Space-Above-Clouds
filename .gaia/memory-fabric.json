@@ -1,0 +1,30 @@
+{
+  "schema": "GAIA_PROJECT_MEMORY_BINDING_V1",
+  "project": "machackabook/A-Space-Above-Clouds",
+  "fabric_authority": "machackabook/NEXUS-SENTINEL-LEDGER",
+  "role": "interactive_knowledge_surface",
+  "mode": "local-first",
+  "default_read": "deny",
+  "default_write": "local-only",
+  "raw_chat_ingestion": false,
+  "share_content": false,
+  "allowed_event_types": [
+    "knowledge.card",
+    "ui.interaction.summary"
+  ],
+  "consumes_only": [
+    "approved.knowledge.card",
+    "project.status"
+  ],
+  "promotion_requires": [
+    "source_reference",
+    "source_revision",
+    "source_sha256",
+    "human_review"
+  ],
+  "transport": {
+    "enabled": false,
+    "endpoint_env": "GAIA_MEMORY_FABRIC_ENDPOINT",
+    "credential_env": "GAIA_MEMORY_FABRIC_TOKEN"
+  }
+}
