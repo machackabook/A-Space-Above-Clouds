@@ -1,20 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   Camera,
   Database,
   FileUp,
   Hand,
   Monitor,
   MonitorOff,
+  Package,
   Play,
   Radio,
   ShieldAlert,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { SerializedAiSession } from '../types/forensics';
+import { GeneratedProjectFile, ScannedArtifact, SerializedAiSession } from '../types/forensics';
 import { computeSha256Hex, redactSensitiveText } from '../utils/forensicScanner';
 import { seededPostJson } from '../utils/seededApiClient';
+import { UniversalPackageManifest, VirtualPackageFile } from '../utils/universalPackageEngine';
+import { StudioZipRightDock } from './StudioZipRightDock';
+
+export type RightSidePanelTab = 'zip-studio' | 'packages' | 'canvas' | 'sessions';
 
 export interface StagehandToolAction {
   id: string;
@@ -24,11 +30,28 @@ export interface StagehandToolAction {
 
 interface StagehandSidePanelProps {
   isOpen: boolean;
+  activePanelTab?: RightSidePanelTab;
+  onPanelTabChange?: (tab: RightSidePanelTab) => void;
   workspaceSummary: string;
   serializedSessions: SerializedAiSession[];
   onClose: () => void;
   onExecuteStagehandTool: (action: StagehandToolAction) => string;
   onAddSerializedSession: (session: SerializedAiSession) => void;
+  // Right-side Hosted ZIP Compiler & Package Manager integration
+  packages?: UniversalPackageManifest[];
+  selectedPackageId?: string | null;
+  selectedPackageFiles?: VirtualPackageFile[];
+  ownerId?: string;
+  onSelectPackage?: (packageId: string) => void;
+  onInstallPackage?: (manifest: UniversalPackageManifest, files: VirtualPackageFile[]) => Promise<void>;
+  onUpdatePackage?: (manifest: UniversalPackageManifest, files: VirtualPackageFile[]) => Promise<void>;
+  onDeletePackage?: (packageId: string) => Promise<void>;
+  onAttachArtifactsToStudio?: (artifacts: ScannedArtifact[]) => void;
+  onSyncEndpointsToStudio?: (endpoints: string[], sourcePkgName: string) => void;
+  onOpenInCodeLab?: (title: string, content: string, mode: 'html' | 'javascript' | 'markdown') => void;
+  onSendToXjterm?: (projectName: string, files: GeneratedProjectFile[]) => void;
+  onSaveZipToDrive?: (filename: string, blob: Blob) => Promise<void>;
+  onOpenFullPackageManager?: () => void;
 }
 
 interface CanvasActionLog {
@@ -40,13 +63,35 @@ interface CanvasActionLog {
 
 export const StagehandSidePanel: React.FC<StagehandSidePanelProps> = ({
   isOpen,
+  activePanelTab,
+  onPanelTabChange,
   workspaceSummary,
   serializedSessions,
   onClose,
   onExecuteStagehandTool,
   onAddSerializedSession,
+  packages = [],
+  selectedPackageId = null,
+  selectedPackageFiles = [],
+  ownerId = 'local-operator',
+  onSelectPackage = () => {},
+  onInstallPackage = async () => {},
+  onUpdatePackage = async () => {},
+  onDeletePackage = async () => {},
+  onAttachArtifactsToStudio = () => {},
+  onSyncEndpointsToStudio = () => {},
+  onOpenInCodeLab = () => {},
+  onSendToXjterm = () => {},
+  onSaveZipToDrive,
+  onOpenFullPackageManager = () => {},
 }) => {
-  const [panelTab, setPanelTab] = useState<'canvas' | 'sessions'>('canvas');
+  const [internalPanelTab, setInternalPanelTab] = useState<RightSidePanelTab>('zip-studio');
+  const panelTab = activePanelTab ?? internalPanelTab;
+  const setPanelTab = (tab: RightSidePanelTab) => {
+    setInternalPanelTab(tab);
+    onPanelTabChange?.(tab);
+  };
+  const [isExpandedWidth, setIsExpandedWidth] = useState(false);
   const [controlOwner, setControlOwner] = useState<'USER' | 'AI'>('USER');
   const [showGrantConfirm, setShowGrantConfirm] = useState(false);
   const [directive, setDirective] = useState('');
@@ -86,7 +131,7 @@ export const StagehandSidePanel: React.FC<StagehandSidePanelProps> = ({
 
   // Initialize OffscreenCanvas double-buffer compositor loop
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || panelTab !== 'canvas') return;
 
     const width = 340;
     const height = 196;
@@ -220,7 +265,7 @@ export const StagehandSidePanel: React.FC<StagehandSidePanelProps> = ({
 
     frameId = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(frameId);
-  }, [isOpen, controlOwner]);
+  }, [isOpen, panelTab, controlOwner]);
 
   // Clean up media stream on unmount
   useEffect(() => {
@@ -418,8 +463,11 @@ export const StagehandSidePanel: React.FC<StagehandSidePanelProps> = ({
 
   if (!isOpen) return null;
 
+  const isZipOrPkg = panelTab === 'zip-studio' || panelTab === 'packages';
+  const widthClass = isExpandedWidth && isZipOrPkg ? 'w-full xl:w-[660px]' : 'w-full xl:w-[440px]';
+
   return (
-    <aside className="w-full xl:w-[390px] shrink-0 bg-white border-l border-slate-200 flex flex-col h-full min-h-0">
+    <aside className={`${widthClass} shrink-0 bg-white border-l border-slate-200 flex flex-col h-full min-h-0 transition-[width] duration-200`}>
       {/* Hidden video element backing live tab capture */}
       <video ref={videoRef} className="hidden" muted playsInline />
 
@@ -427,49 +475,99 @@ export const StagehandSidePanel: React.FC<StagehandSidePanelProps> = ({
       <div className="h-14 px-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-slate-900 truncate">
-            Stagehand Canvas & AI Session Bridge
+            {isZipOrPkg
+              ? 'Hosted ZIP Compiler, Runner & Package Dock'
+              : 'Stagehand Canvas & AI Session Bridge'}
           </div>
-          <div className="text-[11px] font-mono text-slate-500">
-            {controlOwner === 'AI' ? 'AI INTERACTIVE · REMOTE VIEWER' : 'USER CONTROL · STANDBY'}
+          <div className="text-[11px] font-mono text-slate-500 truncate">
+            {isZipOrPkg
+              ? `${packages.length} ZIP creation(s) · esbuild VFS + ESM`
+              : controlOwner === 'AI'
+                ? 'AI INTERACTIVE · REMOTE VIEWER'
+                : 'USER CONTROL · STANDBY'}
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           className="p-1.5 text-slate-400 hover:text-slate-800 rounded-md cursor-pointer"
-          aria-label="Close Stagehand side panel"
+          aria-label="Close right-side dock panel"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Mode Switch */}
-      <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center gap-1">
+      <div className="px-3 py-2 border-b border-slate-200 bg-slate-50 grid grid-cols-4 gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={() => setPanelTab('zip-studio')}
+          className={`inline-flex items-center justify-center gap-1 py-1.5 text-[11px] font-medium rounded-md cursor-pointer ${
+            panelTab === 'zip-studio'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Archive className="w-3 h-3" />
+          <span>ZIP Runner</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelTab('packages')}
+          className={`inline-flex items-center justify-center gap-1 py-1.5 text-[11px] font-medium rounded-md cursor-pointer ${
+            panelTab === 'packages'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Package className="w-3 h-3" />
+          <span>Pkg ({packages.length})</span>
+        </button>
         <button
           type="button"
           onClick={() => setPanelTab('canvas')}
-          className={`flex-1 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1 py-1.5 text-[11px] font-medium rounded-md cursor-pointer ${
             panelTab === 'canvas'
               ? 'bg-white text-slate-900 shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          OffscreenCanvas Control
+          <span>Stagehand</span>
         </button>
         <button
           type="button"
           onClick={() => setPanelTab('sessions')}
-          className={`flex-1 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-1 py-1.5 text-[11px] font-medium rounded-md cursor-pointer ${
             panelTab === 'sessions'
               ? 'bg-white text-slate-900 shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          AI Sessions ({serializedSessions.length})
+          <span>AI ({serializedSessions.length})</span>
         </button>
       </div>
 
-      {panelTab === 'canvas' ? (
+      {isZipOrPkg ? (
+        <StudioZipRightDock
+          mode={panelTab === 'packages' ? 'packages' : 'zip-studio'}
+          packages={packages}
+          selectedPackageId={selectedPackageId}
+          selectedFiles={selectedPackageFiles}
+          ownerId={ownerId}
+          isExpandedWidth={isExpandedWidth}
+          onToggleExpandWidth={() => setIsExpandedWidth((v) => !v)}
+          onSelectPackage={onSelectPackage}
+          onInstallPackage={onInstallPackage}
+          onUpdatePackage={onUpdatePackage}
+          onDeletePackage={onDeletePackage}
+          onAttachArtifactsToStudio={onAttachArtifactsToStudio}
+          onSyncEndpointsToStudio={onSyncEndpointsToStudio}
+          onOpenInCodeLab={onOpenInCodeLab}
+          onSendToXjterm={onSendToXjterm}
+          onSaveZipToDrive={onSaveZipToDrive}
+          onOpenFullPackageManager={onOpenFullPackageManager}
+        />
+      ) : panelTab === 'canvas' ? (
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* OffscreenCanvas Swapped Remote Viewer Frame */}
           <div className="space-y-2">

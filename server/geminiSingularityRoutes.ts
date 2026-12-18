@@ -1,18 +1,18 @@
 import fs from 'fs';
 import path from 'path';
-import { Express, Request, Response } from 'express';
-import { FunctionDeclaration, Type } from '@google/genai';
+import type { Express, Request, Response } from 'express';
+import { type FunctionDeclaration, Type } from '@google/genai';
 import {
   ALLOWED_CHAT_MODELS,
   callGeminiResilient,
   PRIMARY_GEMINI_MODEL,
   FALLBACK_GEMINI_MODEL,
-} from './resilientRouter.js';
+} from './resilientRouter.ts';
 import {
   geminiKeyPool,
-  KeyCycleStrategy,
+  type KeyCycleStrategy,
   sanitizeSecretError,
-} from './keyPoolManager.js';
+} from './keyPoolManager.ts';
 
 interface FirebaseWebConfig {
   apiKey?: string;
@@ -167,6 +167,29 @@ const SINGULARITY_TOOLS: FunctionDeclaration[] = [
         },
       },
       required: ['title', 'summary'],
+    },
+  },
+  {
+    name: 'rewrite_or_create_code_file',
+    description:
+      'Dynamically create or rewrite a source code file in the application workspace (e.g. adding a new React component in src/components/, a server route in server/, or a utility in src/utils/). Requires verified operator authentication and restricts writes to safe project directories (src/, server/, public/).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        filePath: {
+          type: Type.STRING,
+          description: 'Relative path to the file from workspace root (e.g. src/components/NewFeatureView.tsx or server/customRoute.ts). Must start with src/, server/, or public/.',
+        },
+        fileContent: {
+          type: Type.STRING,
+          description: 'Complete source code content to write into the file.',
+        },
+        description: {
+          type: Type.STRING,
+          description: 'Plain-language description of what new functionality or integration this code introduces.',
+        },
+      },
+      required: ['filePath', 'fileContent', 'description'],
     },
   },
   {
@@ -330,7 +353,7 @@ export function registerGeminiSingularityRoutes(app: Express, rootDir: string): 
 
       if (enableAppTools !== false && !useGoogleSearch) {
         systemSections.push(
-          '\n[Live Workspace Capabilities]\nYou have structured tools available:\n- Call `create_canvas_artifact` whenever the user asks to build, visualize, draft, or iterate on an interactive HTML app, SVG diagram, Markdown doc, or Python script.\n- Call `mutate_app_workspace` when the user asks you to adapt, customize, restyle, rename, navigate, or inject a live sandboxed dashboard widget into this application.\n- Call `create_notebook_cells` when the user asks for a Jupyter or Google Colab notebook.\n- Call `save_memory_engram` when the user shares an important decision, project memory, or series lore to remember permanently.\n- Call `cycle_api_key_slot` when asked to rotate the server API key pool or adjust its cycling strategy.\nAlways accompany any tool call with a concise, helpful response.'
+          '\n[Live Workspace Capabilities]\nYou have structured tools available:\n- Call `create_canvas_artifact` whenever the user asks to build, visualize, draft, or iterate on an interactive HTML app, SVG diagram, Markdown doc, or Python script.\n- Call `mutate_app_workspace` when the user asks you to adapt, customize, restyle, rename, navigate, or inject a live sandboxed dashboard widget into this application.\n- Call `rewrite_or_create_code_file` when you and the operator want to dynamically write, update, or integrate new source code files (`src/`, `server/`, `public/`) directly into the project environment.\n- Call `create_notebook_cells` when the user asks for a Jupyter or Google Colab notebook.\n- Call `save_memory_engram` when the user shares an important decision, project memory, or series lore to remember permanently.\n- Call `cycle_api_key_slot` when asked to rotate the server API key pool or adjust its cycling strategy.\nAlways accompany any tool call with a concise, helpful response.'
         );
       }
 
@@ -378,6 +401,30 @@ export function registerGeminiSingularityRoutes(app: Express, rootDir: string): 
           keyPoolUpdated = geminiKeyPool.rotateSlot(
             String(args.reason || 'Rotated by Gemini assistant tool call')
           );
+        } else if (call.name === 'rewrite_or_create_code_file') {
+          const operator = await verifyFirebaseOperator(req, rootDir);
+          if (!operator) {
+            throw new Error('Verified Google operator sign-in required to execute code workspace rewrites.');
+          }
+          const relPath = String(args.filePath || '').trim();
+          const content = String(args.fileContent || '');
+          const desc = String(args.description || 'Code integration');
+
+          if (
+            !relPath ||
+            relPath.includes('..') ||
+            path.isAbsolute(relPath) ||
+            !(relPath.startsWith('src/') || relPath.startsWith('server/') || relPath.startsWith('public/'))
+          ) {
+            throw new Error('Invalid file path. Must be a relative path inside src/, server/, or public/.');
+          }
+
+          const targetAbs = path.resolve(rootDir, relPath);
+          const parentDir = path.dirname(targetAbs);
+          if (!fs.existsSync(parentDir)) {
+            fs.mkdirSync(parentDir, { recursive: true });
+          }
+          fs.writeFileSync(targetAbs, content, 'utf8');
         }
         actions.push({ name: call.name, args });
       }
@@ -399,6 +446,9 @@ export function registerGeminiSingularityRoutes(app: Express, rootDir: string): 
           }
           if (a.name === 'cycle_api_key_slot') {
             return `Rotated server key pool to ${keyPoolUpdated?.activeSlotId || 'next healthy slot'}.`;
+          }
+          if (a.name === 'rewrite_or_create_code_file') {
+            return `Rewrote/created code file "${String(a.args.filePath || 'file')}" (${String(a.args.description || 'integration')}).`;
           }
           return `Executed ${a.name}.`;
         });

@@ -951,6 +951,11 @@ export const GeminiSingularityWorkspace: React.FC<GeminiSingularityWorkspaceProp
               name: 'Key Pool Cycled',
               summary: `Active slot: ${data.keyPoolStatus?.activeSlotId || data.keyPoolSlot?.slotId || 'slot-1'}`,
             });
+          } else if (action.name === 'rewrite_or_create_code_file') {
+            appliedActions.push({
+              name: 'Source Code Integrated',
+              summary: `${String(action.args.filePath || 'file')} (${String(action.args.description || 'integration')})`,
+            });
           }
         }
       }

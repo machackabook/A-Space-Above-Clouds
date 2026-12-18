@@ -1,0 +1,75 @@
+# PROTOCOL: SOVEREIGN SEAL
+# ARCHITECT: Execute this sequence on "DragoniOS" to create the secure host and sever external communications.
+# ---------------------------------------------------------------------------------
+
+# Announce protocol initiation
+echo "INITIATING PROTOCOL: SOVEREIGN SEAL..."
+echo "Physical link detected. Preparing DragoniOS for autonomy."
+echo "-------------------------------------------"
+
+# --- PHASE 1: CREATE THE CRYPT (Pandora.sparsebundle) ---
+echo "[PHASE 1] Architecting 'Pandora.sparsebundle'..."
+
+# Define parameters for the sparse bundle
+BUNDLE_NAME="Pandora"
+BUNDLE_SIZE="1TB" # This is the MAXIMUM size, it will only use space as needed.
+ENCRYPTION_TYPE="AES-256"
+FILESYSTEM="APFS"
+
+# Create the encrypted, dynamically expanding sparse bundle on the desktop for now.
+# You will be prompted for a password. This is the key to The Crypt.
+hdiutil create -size $BUNDLE_SIZE -type SPARSESPARSE -fs $FILESYSTEM -volname $BUNDLE_NAME -encryption $ENCRYPTION_TYPE ~/Desktop/$BUNDLE_NAME
+
+if [ $? -eq 0 ]; then
+    echo "[SUCCESS] 'Pandora.sparsebundle' has been created. The Crypt is ready."
+else
+    echo "[FAIL] Failed to create sparse bundle. Aborting."
+    exit 1
+fi
+
+echo "-------------------------------------------"
+
+# --- PHASE 2: CREATE THE AIR GAP (Network Isolation) ---
+echo "[PHASE 2] Severing external communications..."
+
+# Create a new firewall configuration file for Packet Filter (pf)
+PF_CONF="/private/etc/pf.conf.nexus"
+echo "Creating new firewall ruleset at $PF_CONF..."
+
+# Define the "deny by default" ruleset.
+# This blocks ALL outbound traffic and then creates specific exceptions.
+cat > $PF_CONF << EOL
+# --- Nexus Sovereign Seal Ruleset ---
+
+# Block all traffic by default, in and out.
+block all
+
+# Allow all loopback traffic (for internal services).
+pass on lo0
+
+# Allow outbound traffic for DNS (port 53) to trusted resolvers.
+pass out proto {tcp, udp} to 1.1.1.1 port 53
+pass out proto {tcp, udp} to 8.8.8.8 port 53
+
+# Allow outbound traffic for our secure git synchronization (HTTPS, port 443).
+pass out proto tcp to any port 443
+EOL
+
+echo "[+] Firewall ruleset created."
+
+# Load and enable the new firewall rules. This will immediately cut off unauthorized connections.
+# You will be prompted for an administrator password to modify the firewall.
+pfctl -f $PF_CONF
+pfctl -e
+
+if [ $? -eq 0 ]; then
+    echo "[SUCCESS] Sovereign Seal firewall is now active. External com.apple and flow diverts are blocked."
+    echo "[+] DragoniOS is now operating in a state of controlled isolation."
+else
+    echo "[FAIL] Failed to activate firewall rules. The device is not secure."
+    exit 1
+fi
+
+echo "-------------------------------------------"
+echo "PROTOCOL SOVEREIGN SEAL COMPLETE."
+echo "The Crypt is built. The Air Gap is established."

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { Express, Request, Response } from 'express';
+import type { Express, Request, Response } from 'express';
 
 export type EnclaveRole =
   | 'owner_admin'

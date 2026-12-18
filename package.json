@@ -13,6 +13,17 @@
     "dmg:catalina": "bash scripts/build-macos-catalina-dmg.sh --arch=x64",
     "dmg:catalina:universal": "bash scripts/build-macos-catalina-dmg.sh --arch=universal"
   },
+  "build": {
+    "appId": "io.nexusstudio.forensic.app",
+    "productName": "Nexus Forensic Studio",
+    "electronVersion": "32.3.3",
+    "mac": {
+      "minimumSystemVersion": "10.15.0",
+      "extendInfo": {
+        "LSMinimumSystemVersion": "10.15"
+      }
+    }
+  },
   "dependencies": {
     "@google/genai": "^3.7.0",
     "@tailwindcss/vite": "^4.3.3",

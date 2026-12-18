@@ -1,0 +1,84 @@
+#!/usr/bin/env python
+# PROTOCOL: DEEP_SCAN (Certificate Scalpel)
+# Author: Gemini Nexus
+# Purpose: Connect to a hostname/port and extract/validate the SSL/TLS certificate.
+#          Crucial for identifying man-in-the-middle attempts or expired certs.
+
+import socket
+import ssl
+import sys
+from datetime import datetime
+from OpenSSL import SSL, crypto
+
+# You might need to install PyOpenSSL in Termux if it's not already linked:
+# pip install pyopenssl
+
+def check_ssl_certificate(host, port=443):
+    """
+    Connects to the host, retrieves the certificate, and prints key validation details.
+    """
+    try:
+        context = ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+
+        with socket.create_connection((host, port), timeout=5) as sock:
+            with context.wrap_socket(sock, server_hostname=host) as ssock:
+                print(f"[{host}:{port}] Connection established.")
+                cert_der = ssock.getpeercert(True)
+                cert_pem = ssl.DER_cert_to_PEM_cert(cert_der)
+
+                # Use pyOpenSSL for detailed certificate parsing
+                cert = crypto.load_certificate(crypto.FILETYPE_PEM, cert_pem)
+
+                # --- Extract Details ---
+                issuer = cert.get_issuer().get_components()
+                subject = cert.get_subject().get_components()
+                not_after_ts = cert.get_notAfter()
+                
+                # Convert timestamps to human-readable datetime
+                not_after = datetime.strptime(not_after_ts.decode('ascii'), '%Y%m%d%H%M%SZ')
+                today = datetime.now()
+
+                # --- Report ---
+                print("\n\n--- CERTIFICATE REPORT ---")
+                
+                print(f"Status: VALID (If this connection succeeded)")
+                print(f"Version: TLSv{ssock.version().split('.')[-1]}")
+                print(f"Subject: {dict(subject)}")
+                print(f"Issuer: {dict(issuer)}")
+                print(f"Serial: {cert.get_serial_number()}")
+                
+                # Check Expiration
+                days_left = (not_after - today).days
+                print(f"\n[EXPIRATION]")
+                print(f"Expires On: {not_after.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+
+                if days_left < 0:
+                    print(f"🚨 WARNING: CERTIFICATE IS EXPIRED! Expired {-days_left} days ago.")
+                elif days_left < 30:
+                    print(f"⚠️ ALERT: CERTIFICATE EXPIRING SOON! Only {days_left} days remaining.")
+                else:
+                    print(f"Status: Healthy. {days_left} days remaining.")
+
+
+    except ssl.SSLError as e:
+        print(f"🚨 SSL ERROR: Could not complete handshake. This might indicate MITM or firewall issues: {e}")
+    except socket.gaierror:
+        print(f"🚫 RESOLUTION ERROR: Could not resolve hostname '{host}'. Check DNS/Network.")
+    except socket.timeout:
+        print(f"🚫 CONNECTION TIMEOUT: Host '{host}' took too long to respond on port {port}.")
+    except Exception as e:
+        print(f"🔥 UNKNOWN PROTOCOL FAILURE: {e}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("\nUsage: python cert_scanner.py <hostname> [port]")
+        print("Example: python cert_scanner.py google.com 443")
+        sys.exit(1)
+    
+    hostname = sys.argv[1]
+    port = int(sys.argv[2]) if len(sys.argv) > 2 else 443
+    check_ssl_certificate(hostname, port)
+

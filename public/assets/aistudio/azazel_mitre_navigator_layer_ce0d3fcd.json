@@ -1,0 +1,125 @@
+{
+  "name": "Azazel Kali Dragon Defense Layer",
+  "versions": {
+    "attack": "15",
+    "navigator": "4.5",
+    "layer": "4.5"
+  },
+  "domain": "enterprise-attack",
+  "description": "Exported from Sovereign Seal MITRE ATT&CK Navigator Suite",
+  "filters": {
+    "platforms": [
+      "macOS",
+      "Linux",
+      "Network",
+      "Containers"
+    ]
+  },
+  "techniques": [
+    {
+      "techniqueID": "T1595",
+      "score": 85,
+      "comment": "Zero-Trust pf.conf.nexus drops unsolicited probes silently (set block-policy drop). | Kali tools: nmap, masscan, zmap"
+    },
+    {
+      "techniqueID": "T1592",
+      "score": 70,
+      "comment": "Air Gap strips external com.apple telemetry & suppresses banner exposure. | Kali tools: whatweb, amass, recon-ng"
+    },
+    {
+      "techniqueID": "T1583",
+      "score": 65,
+      "comment": "All outbound egress outside DNS 1.1.1.1/8.8.8.8 and Tumbler-attested 443 is severed. | Kali tools: terraform, proxychains4, tor"
+    },
+    {
+      "techniqueID": "T1587",
+      "score": 75,
+      "comment": "Polyglot payloads audited via Merkle BLAKE2b & FNV-1a-32 reversal invariants. | Kali tools: msfvenom, veil, shellter"
+    },
+    {
+      "techniqueID": "T1190",
+      "score": 90,
+      "comment": "Localhost endpoints enforce strict path confinement and dynamic Tumbler handshakes. | Kali tools: sqlmap, nuclei, nikto, burpsuite"
+    },
+    {
+      "techniqueID": "T1200",
+      "score": 80,
+      "comment": "BLE GATT bridge & wireless ADB debugging gated by Zero Host Config Trust. | Kali tools: bettercap, ubertooth, bleah"
+    },
+    {
+      "techniqueID": "T1059",
+      "score": 95,
+      "comment": "Polyglot execution sandboxed inside encrypted Pandora.sparsebundle APFS container. | Kali tools: bash, python3, powershell, php"
+    },
+    {
+      "techniqueID": "T1053",
+      "score": 75,
+      "comment": "DragoniOS Task Manager monitors all active PIDs and wireless debug workers. | Kali tools: crontab, launchctl, systemd-run"
+    },
+    {
+      "techniqueID": "T1547",
+      "score": 82,
+      "comment": "Sovereign Seal Crypt must be manually unlocked before sensitive keys mount. | Kali tools: linpeas, chkrootkit"
+    },
+    {
+      "techniqueID": "T1548",
+      "score": 88,
+      "comment": "Zero Host Config Trust disables implicit sudo/hosts trust. | Kali tools: sudo, gtfobins, pspy"
+    },
+    {
+      "techniqueID": "T1027",
+      "score": 85,
+      "comment": "16->12-bit ZWJ cryptencoding & Snappy IWA reconstructor inspect hidden streams. | Kali tools: xxd, base64, polyglot-packer"
+    },
+    {
+      "techniqueID": "T1562",
+      "score": 92,
+      "comment": "Failsafe monitor immediately alerts if pfctl Air Gap transitions from ENFORCING. | Kali tools: pfctl, iptables, kill"
+    },
+    {
+      "techniqueID": "T1557",
+      "score": 95,
+      "comment": "Zero Host Config Trust drops mDNS/LLMNR (5353/5355) & multicast spoofing. | Kali tools: responder, bettercap, mitmproxy, ettercap"
+    },
+    {
+      "techniqueID": "T1110",
+      "score": 90,
+      "comment": "Dynamic 15s 4-ring HMAC Tumbler cycling renders static brute force ineffective. | Kali tools: hydra, hashcat, john"
+    },
+    {
+      "techniqueID": "T1046",
+      "score": 80,
+      "comment": "Aggregated Device Manager inventories authorized ADB, RTSP, and BLE endpoints. | Kali tools: nmap, netdiscover, arp-scan"
+    },
+    {
+      "techniqueID": "T1016",
+      "score": 72,
+      "comment": "Loopback scoping limits local discovery to attested PIDs. | Kali tools: ip, ifconfig, netstat, lsof"
+    },
+    {
+      "techniqueID": "T1021",
+      "score": 90,
+      "comment": "Remote App Links require 3-way Tumbler Cycling Handshake. | Kali tools: ssh, adb, impacket, evil-winrm"
+    },
+    {
+      "techniqueID": "T1119",
+      "score": 78,
+      "comment": "Sensitive files reside inside encrypted AES-256 Pandora.sparsebundle. | Kali tools: tcpdump, tshark, wireshark"
+    },
+    {
+      "techniqueID": "T1071",
+      "score": 94,
+      "comment": "Air Gap blocks unauthorized C2; only Ollama 127.0.0.1 & verified 443 allowed. | Kali tools: chisel, socat, curl, ngrok"
+    },
+    {
+      "techniqueID": "T1041",
+      "score": 100,
+      "comment": "Packet Filter Air Gap drops unapproved outbound egress & Apple flow diverts. | Kali tools: dnscat2, iodine, nc"
+    },
+    {
+      "techniqueID": "T1486",
+      "score": 96,
+      "comment": "Dual-Root SHA-256/BLAKE2b Merkle Trees + GF(2^8) RS parity detect tampering. | Kali tools: openssl, gpg"
+    }
+  ]
+}

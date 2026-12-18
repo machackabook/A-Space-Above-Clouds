@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🜍‍☿‍🜔 BERH Fourier Stream Cascade & VHD Disk Packager</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --panel: #0f131e;
+      --border: #232c42;
+      --crimson: #e53e3e;
+      --gold: #ecc94b;
+      --cyan: #4fd1c5;
+      --violet: #9f7aea;
+      --text: #e2e8f0;
+      --muted: #8a99b5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Courier New", monospace;
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    @media (max-width: 900px) {
+      body {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        height: auto;
+        overflow-y: auto;
+      }
+      aside {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      main {
+        height: 85vh;
+      }
+    }
+
+    /* Sidebar Controls */
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      z-index: 10;
+    }
+    h2, h3 { margin: 0; font-size: 0.9rem; letter-spacing: 0.5px; }
+    .box {
+      background: #0a0d16;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.7rem;
+      color: var(--muted);
+      gap: 3px;
+    }
+    input, select {
+      background: #06080d;
+      color: var(--cyan);
+      border: 1px solid #2d3748;
+      padding: 5px 6px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: bold;
+      width: 100%;
+    }
+    button {
+      background: #2b6cb0;
+      color: #fff;
+      border: none;
+      padding: 7px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: bold;
+    }
+    button:hover { filter: brightness(1.15); }
+    button.crimson { background: #c53030; }
+    button.purple { background: #6b46c1; }
+    button.green { background: #2f855a; }
+    button.teal { background: #2c7a7b; }
+
+    /* Main Viewport */
+    main {
+      position: relative;
+      display: grid;
+      grid-template-rows: auto 1fr 185px;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      background: #0c1019;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      z-index: 5;
+    }
+    #stageWrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #111726 0%, #05070b 100%);
+      overflow: hidden;
+    }
+    canvas, #svg-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #svg-layer { pointer-events: none; }
+
+    /* Strange-Loop Fourier Connector Styling */
+    .connector.strange-loop {
+      fill: none;
+      stroke: url(#fourierGrad);
+      stroke-width: 1.75;
+      opacity: 0.85;
+      filter: drop-shadow(0 0 4px rgba(79, 209, 197, 0.55));
+    }
+
+    /* Resizable Corner-Anchored Screen Reader Cascade Overlay */
+    #srOverlay {
+      position: fixed;
+      top: 46px;
+      right: 14px;
+      width: 340px;
+      height: 420px;
+      min-width: 240px;
+      min-height: 200px;
+      max-width: 90vw;
+      max-height: 85vh;
+      resize: both;
+      overflow: hidden;
+      background: rgba(9, 12, 20, 0.85);
+      border: 1px solid var(--crimson);
+      border-radius: 8px;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+      transition: opacity 0.2s ease;
+    }
+    #srOverlay.hidden-dwell { display: none; }
+    .sr-header {
+      background: rgba(229, 62, 62, 0.22);
+      border-bottom: 1px solid rgba(229, 62, 62, 0.5);
+      padding: 6px 10px;
+      font-size: 0.72rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #srCascadeCanvas {
+      position: relative;
+      width: 100%;
+      flex: 1;
+    }
+    .sr-footer {
+      padding: 5px 8px;
+      font-size: 0.68rem;
+      color: var(--gold);
+      border-top: 1px solid #1e2638;
+      background: #07090f;
+    }
+
+    /* Bottom Special Cases & Verified Sink Logs */
+    .sink-panel {
+      background: #0a0d16;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 8px 12px;
+      overflow: hidden;
+    }
+    .sink-col { display: flex; flex-direction: column; overflow: hidden; }
+    .sink-col h3 { font-size: 0.74rem; color: var(--muted); margin-bottom: 4px; }
+    pre {
+      margin: 0;
+      background: #06080d;
+      border: 1px solid #1b2234;
+      border-radius: 4px;
+      padding: 6px;
+      font-size: 0.7rem;
+      overflow-y: auto;
+      flex: 1;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Toast Notification Banner */
+    #toastBanner {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1a202c;
+      color: var(--cyan);
+      border: 1px solid var(--cyan);
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    #toastBanner.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- SIDEBAR REGISTRY & STREAM / VHD CONTROLS -->
+  <aside>
+    <h2>🜍‍☿‍🜔 BERH STREAM &amp; VHD REGISTRY</h2>
+
+    <div class="box">
+      <div class="grid-2">
+        <label>Stream Count (&gt;50):
+          <input type="number" id="streamCountInput" value="180" min="51" max="4096">
+        </label>
+        <label>Start Seed:
+          <input type="number" id="startSeedInput" value="104729" min="9222">
+        </label>
+        <label>Target Mask (Hex):
+          <input type="text" id="targetMaskInput" value="0x4FFFFFFF">
+        </label>
+        <label>Max Conveyor Passes:
+          <input type="number" id="maxPassInput" value="4" min="1" max="12">
+        </label>
+      </div>
+      <div class="grid-2">
+        <button class="green" id="startStreamPipeBtn">▶ Pipe ReadableStream</button>
+        <button class="crimson" id="triggerBridgeBtn">⚡ Fire BERH Bridge</button>
+      </div>
+    </div>
+
+    <!-- SCREEN READER OVERLAY & DWELL CONTROLS -->
+    <div class="box">
+      <h3>👁️ SCREEN READER CASCADE OVERLAY</h3>
+      <div class="grid-2">
+        <label>Opacity (0–100%):
+          <input type="range" id="opacitySlider" min="0" max="100" value="88">
+        </label>
+        <label>Anchor Corner:
+          <select id="cornerSelect">
+            <option value="tr" selected>Top-Right</option>
+            <option value="tl">Top-Left</option>
+            <option value="br">Bottom-Right</option>
+            <option value="bl">Bottom-Left</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid-2">
+        <button id="toggleOverlayBtn">Toggle Overlay Now</button>
+        <button id="dwellModeBtn">100s Dwell Auto: OFF</button>
+      </div>
+      <span id="dwellStatus" style="font-size:0.68rem; color:var(--muted);">
+        Dwell Timer: Manual Override Active
+      </span>
+    </div>
+
+    <!-- BROWSER MBR + VHD DISK IMAGE BUILDER & READER -->
+    <div class="box">
+      <h3>💾 BROWSER MBR + VHD IMAGE PACKAGER</h3>
+      <span style="font-size:0.68rem; color:var(--muted);">
+        Packs &amp; mounts 512B MBR Partition Tables + Checksummed Fixed .VHD Containers directly into the ReadableStream conveyor.
+      </span>
+      <div class="grid-2">
+        <button class="purple" id="exportVhdBtn">Build &amp; Save .VHD</button>
+        <button class="teal" id="mountVhdBtn">Mount &amp; Pipe .VHD</button>
+      </div>
+      <input type="file" id="vhdFileFallbackInput" accept=".vhd,.img,application/octet-stream" style="display:none;">
+      <span id="vhdMountStatus" style="font-size:0.68rem; color:var(--cyan);">
+        VHD Status: Ready (Checksum Validated)
+      </span>
+      <div class="grid-2">
+        <button id="copyFullBtn">Copy Fwd+Rev</button>
+        <button id="copyRevBtn">Copy Rev (←)</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN VORTEX & SVG FOURIER BRIDGE STAGE -->
+  <main>
+    <header>
+      <div>
+        <strong>TRIA PRIMA:</strong> 🜍‍☿‍🜔 |
+        <span style="color:#fc8181;">R·φ⁻² ≈ 0.381966</span> |
+        <span style="color:#f6e05e;">R·φ⁻¹ ≈ 0.618034</span> |
+        <span style="color:#4fd1c5;">137.508°</span>
+      </div>
+      <div id="telemetryBar" style="color:var(--gold);">
+        Streamed: 0 | Verified Pairs: 0 | Conveyor Recycled: 0 | Special Cases: 0
+      </div>
+    </header>
+
+    <div id="stageWrap">
+      <canvas id="vortexCanvas"></canvas>
+      <!-- W3C SVG Namespace Layer for BERH Fourier Harmonic Superposition -->
+      <svg id="svg-layer" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="fourierGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#4fd1c5" />
+            <stop offset="50%" stop-color="#e53e3e" />
+            <stop offset="100%" stop-color="#ecc94b" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <!-- VERIFIED & SPECIAL CASES SINK LOGS -->
+    <section class="sink-panel">
+      <div class="sink-col">
+        <h3>✅ BOTTOM-HORIZON PAIRED &amp; VERIFIED STREAM</h3>
+        <pre id="verifiedSinkLog"></pre>
+      </div>
+      <div class="sink-col">
+        <h3>⚠️ POST-MULTIPASS SPECIAL CASES SINK (ODD-SQ RESIDUALS)</h3>
+        <pre id="specialCasesLog"></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- SCREEN READER CASCADE OVERLAY -->
+  <div id="srOverlay" role="region" aria-label="Screen Reader Cascade Scan Output">
+    <div class="sr-header">
+      <span>🜍‍☿‍🜔 SR CASCADE SCANNER</span>
+      <span id="srHorizonBadge">Horizon: 0 paired</span>
+    </div>
+    <canvas id="srCascadeCanvas"></canvas>
+    <div class="sr-footer" id="srSummaryFooter">
+      Awaiting ReadableStream pipe...
+    </div>
+  </div>
+
+  <!-- NON-BLOCKING STATUS TOAST -->
+  <div id="toastBanner"></div>
+
+  <script>
+    // =========================================================================
+    // 1. GOLDEN RATIO & BIJECTIVE ARX / QUADRATIC PRISM CONSTANTS
+    // =========================================================================
+    const PHI = (1 + Math.sqrt(5)) / 2;
+    const INV_PHI = 1 / PHI;                       // ~0.618034
+    const INV_PHI_SQ = (3 - Math.sqrt(5)) / 2;     // ~0.381966
+    const GOLDEN_ANGLE = 2 * Math.PI * INV_PHI_SQ; // ~137.508 deg
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
+    const K1 = 0x9E3779B9;
+    const K2 = 0x85EBCA6B;
+    const COPRIME_MUL = 104729;
+    const COPRIME_INV = 3516582793;
+
+    const rotl32 = (x, r) => ((x << r) | (x >>> (32 - r))) >>> 0;
+    const rotr32 = (x, r) => ((x >>> r) | (x << (32 - r))) >>> 0;
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function copyToClipboardSafe(text, label) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(`Copied ${label} (${text.length} chars)`);
+      } catch (e) {
+        showToast("Copy failed in sandbox");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function forwardMix(x, passIdx) {
+      let s = (x ^ (K1 + passIdx)) >>> 0;
+      s = rotl32(s, 13);
+      s = Math.imul(s, COPRIME_MUL) >>> 0;
+      return (s + K2) >>> 0;
+    }
+
+    function inverseMix(y, passIdx) {
+      let s = (y - K2) >>> 0;
+      s = Math.imul(s, COPRIME_INV) >>> 0;
+      s = rotr32(s, 13);
+      return (s ^ (K1 + passIdx)) >>> 0;
+    }
+
+    // Odd-Square Prism Additive Correction: (2k + 1)^2
+    function applyOddSquareCorrection(seed, passIdx) {
+      const root = (2 * passIdx + 1) >>> 0;
+      return (seed + Math.imul(root, root)) >>> 0;
+    }
+
+    // Full Digit Space + Multilingual Unicode Mapper
+    const GLYPH_POOLS = [
+      [0x0030, 0x0039], // ASCII Digits
+      [0x0660, 0x0669], // Arabic-Indic Digits
+      [0x0966, 0x096F], // Devanagari Digits
+      [0xFF10, 0xFF19], // Fullwidth Digits
+      [0x1D7CE, 0x1D7FF], // Mathematical Digits
+      [0x1F700, 0x1F773], // Alchemical Symbols
+      [0x0391, 0x03C9], // Greek
+      [0x0410, 0x044F], // Cyrillic
+      [0x0621, 0x064A], // Arabic
+      [0x0905, 0x0939], // Devanagari
+      [0x3041, 0x3096], // Hiragana
+      [0x4E00, 0x4F80], // CJK Ideographs
+      [0xAC00, 0xAC80], // Hangul
+      [0x16A0, 0x16EA]  // Runic
+    ];
+
+    function mapMultilingualGlyph(val) {
+      const range = GLYPH_POOLS[val % GLYPH_POOLS.length];
+      const span = range[1] - range[0] + 1;
+      return String.fromCodePoint(range[0] + (Math.floor(val / GLYPH_POOLS.length) % span));
+    }
+
+    // =========================================================================
+    // 2. REFINED SVG PATH: INSTANT STREAMED RENDERING OF TIME TRAVELED
+    // =========================================================================
+    function drawBERHBridge(sNode, eTarget) {
+      const svg = document.getElementById("svg-layer");
+      const path = document.createElementNS(SVG_NS, "path");
+
+      path.setAttribute("d", generateFourierPath(sNode, eTarget));
+      path.setAttribute("class", "connector strange-loop");
+      path.style.strokeDasharray = "10, 5, 2, 5"; // Frequency-modulated visual
+      svg.appendChild(path);
+    }
+
+    function generateFourierPath(s, e) {
+      // Multi-harmonic Fourier sinusoid superposition along the chord from s to e
+      const dx = e.x - s.x;
+      const dy = e.y - s.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist; // Normal vector X
+      const ny = dx / dist;  // Normal vector Y
+
+      const steps = 48;
+      let d = `M ${s.x.toFixed(1)} ${s.y.toFixed(1)}`;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const envelope = Math.sin(Math.PI * t); // Pin endpoints to 0 displacement
+        // Sum of 3 Fourier harmonics modulated by golden ratio φ
+        const harmonic =
+          Math.sin(t * Math.PI * 4) * 18 +
+          Math.sin(t * Math.PI * 10 * INV_PHI) * 9 +
+          Math.cos(t * Math.PI * 16 * INV_PHI_SQ) * 4.5;
+
+        const px = s.x + dx * t + nx * harmonic * envelope;
+        const py = s.y + dy * t + ny * harmonic * envelope;
+        d += ` L ${px.toFixed(1)} ${py.toFixed(1)}`;
+      }
+      return d;
+    }
+
+    // =========================================================================
+    // 3. STATE & WEB STREAMS API (ReadableStream -> TransformStream -> WritableStream)
+    // =========================================================================
+    const appState = {
+      fwdItems: [],
+      revItems: [],
+      verifiedPairs: [],
+      specialCases: [],
+      fallingNodes: [],
+      recycledCount: 0,
+      streamedCount: 0
+    };
+
+    function createSeedReadableStream(startSeed, totalCount) {
+      let index = 0;
+      return new ReadableStream({
+        pull(controller) {
+          if (index >= totalCount) {
+            controller.close();
+            return;
+          }
+          // Emit small chunks asynchronously so cascade animates smoothly
+          const batchEnd = Math.min(totalCount, index + 6);
+          for (; index < batchEnd; index++) {
+            const seed = (startSeed + Math.imul(index, 34)) >>> 0;
+            const state = forwardMix(seed, 1);
+            controller.enqueue({
+              index,
+              seed,
+              state,
+              hex: "0x" + state.toString(16).toUpperCase().padStart(8, "0"),
+              glyph: mapMultilingualGlyph(state),
+              parity: (state & 1) === 0 ? "EVEN" : "ODD",
+              pass: 1
+            });
+          }
+        }
+      });
+    }
+
+    // Creates a ReadableStream from unmounted VHD records so they re-enter the conveyor
+    function createMountedRecordsReadableStream(records) {
+      let index = 0;
+      return new ReadableStream({
+        pull(controller) {
+          if (index >= records.length) {
+            controller.close();
+            return;
+          }
+          const batchEnd = Math.min(records.length, index + 6);
+          for (; index < batchEnd; index++) {
+            controller.enqueue(records[index]);
+          }
+        }
+      });
+    }
+
+    // TransformStream: Sequential merger & organizer
+    function createSequentialTransformStream() {
+      const sequenceBuffer = [];
+      return new TransformStream({
+        transform(record, controller) {
+          sequenceBuffer.push(record);
+          sequenceBuffer.sort((a, b) => a.index - b.index);
+          appState.fwdItems.push(record);
+          appState.revItems = [...appState.fwdItems].reverse();
+          appState.streamedCount++;
+          controller.enqueue(record);
+        }
+      });
+    }
+
+    // WritableStream: Feeds Screen Reader Cascade Overlay & triggers Bottom-Horizon Pairing
+    function createScreenReaderWritableStream() {
+      const srCanvas = document.getElementById("srCascadeCanvas");
+      return new WritableStream({
+        write(record) {
+          const width = srCanvas.clientWidth || 320;
+          appState.fallingNodes.push({
+            ...record,
+            x: 16 + ((record.index * 37) % Math.max(40, width - 85)),
+            y: 14,
+            vy: 1.4 + (record.state % 5) * 0.35
+          });
+          updateTelemetryUI();
+        }
+      });
+    }
+
+    // Conveyor Multi-Pass Inverse Redirect + Quadratic Odd-Square Correction
+    function runConveyorMultiPass(record) {
+      const targetMask = (parseInt(document.getElementById("targetMaskInput").value, 16) || 0x4FFFFFFF) >>> 0;
+      const maxPasses = Math.max(1, parseInt(document.getElementById("maxPassInput").value, 10) || 4);
+
+      let current = { ...record };
+      for (let p = 1; p <= maxPasses; p++) {
+        // Pair with exact algebraic inverse
+        const invSeed = inverseMix(current.state, current.pass);
+        const invHex = "0x" + invSeed.toString(16).toUpperCase().padStart(8, "0");
+
+        if (current.state <= targetMask) {
+          appState.verifiedPairs.push({
+            fwdHex: current.hex,
+            invHex,
+            glyph: current.glyph,
+            parity: current.parity,
+            pass: p
+          });
+          return;
+        }
+
+        // Non-match: apply quadratic odd-square additive correction & re-inject forward
+        appState.recycledCount++;
+        const correctedSeed = applyOddSquareCorrection(invSeed, p + 1);
+        const nextState = forwardMix(correctedSeed, p + 1);
+        current = {
+          ...current,
+          seed: correctedSeed,
+          state: nextState,
+          hex: "0x" + nextState.toString(16).toUpperCase().padStart(8, "0"),
+          glyph: mapMultilingualGlyph(nextState),
+          parity: (nextState & 1) === 0 ? "EVEN" : "ODD",
+          pass: p + 1
+        };
+      }
+
+      // Failed after full conveyor multipass + sq correction -> Special Cases Sink
+      appState.specialCases.push({
+        finalHex: current.hex,
+        glyph: current.glyph,
+        parity: current.parity,
+        passesExhausted: maxPasses
+      });
+    }
+
+    function resetStreamState() {
+      appState.fwdItems = [];
+      appState.revItems = [];
+      appState.verifiedPairs = [];
+      appState.specialCases = [];
+      appState.fallingNodes = [];
+      appState.recycledCount = 0;
+      appState.streamedCount = 0;
+    }
+
+    async function launchReadablePipeline() {
+      const totalCount = Math.max(51, parseInt(document.getElementById("streamCountInput").value, 10) || 180);
+      const startSeed = parseInt(document.getElementById("startSeedInput").value, 10) || 104729;
+
+      resetStreamState();
+
+      const readable = createSeedReadableStream(startSeed, totalCount);
+      const transformer = createSequentialTransformStream();
+      const writable = createScreenReaderWritableStream();
+
+      await readable.pipeThrough(transformer).pipeTo(writable);
+      renderBERHBridges();
+    }
+
+    // =========================================================================
+    // 4. SCREEN READER OVERLAY CASCADE & DWELL TIMER (100s INACTIVITY)
+    // =========================================================================
+    const srCanvas = document.getElementById("srCascadeCanvas");
+    const srCtx = srCanvas.getContext("2d");
+
+    function animateScreenReaderCascade() {
+      const w = srCanvas.clientWidth;
+      const h = srCanvas.clientHeight;
+      if (w > 0 && h > 0) {
+        if (srCanvas.width !== w || srCanvas.height !== h) {
+          srCanvas.width = w;
+          srCanvas.height = h;
+        }
+        srCtx.fillStyle = "rgba(7, 9, 15, 0.28)";
+        srCtx.fillRect(0, 0, w, h);
+
+        // Draw bottom pairing horizon line
+        const horizonY = h - 18;
+        srCtx.strokeStyle = "rgba(229, 62, 62, 0.7)";
+        srCtx.setLineDash([4, 4]);
+        srCtx.beginPath();
+        srCtx.moveTo(0, horizonY);
+        srCtx.lineTo(w, horizonY);
+        srCtx.stroke();
+        srCtx.setLineDash([]);
+
+        srCtx.font = "11px monospace";
+        const survivors = [];
+
+        for (const node of appState.fallingNodes) {
+          node.y += node.vy;
+          srCtx.fillStyle = node.parity === "EVEN" ? "#4fd1c5" : "#ecc94b";
+          srCtx.fillText(`${node.hex} ${node.glyph}`, node.x, node.y);
+
+          if (node.y >= horizonY) {
+            // Reached bottom horizon -> pair with inverse & run conveyor multipass
+            runConveyorMultiPass(node);
+          } else {
+            survivors.push(node);
+          }
+        }
+        appState.fallingNodes = survivors;
+
+        if (appState.verifiedPairs.length > 0 || appState.specialCases.length > 0) {
+          updateTelemetryUI();
+        }
+      }
+      requestAnimationFrame(animateScreenReaderCascade);
+    }
+
+    // Dwell Timer Logic (100 seconds inactivity -> show; immediate hide on user activity)
+    let dwellEnabled = false;
+    let dwellTimeout = null;
+    const srOverlay = document.getElementById("srOverlay");
+
+    function resetDwellTimer() {
+      if (!dwellEnabled) return;
+      srOverlay.classList.add("hidden-dwell");
+      clearTimeout(dwellTimeout);
+      document.getElementById("dwellStatus").textContent = "Dwell Timer: Active (waiting 100s idle...)";
+      dwellTimeout = setTimeout(() => {
+        srOverlay.classList.remove("hidden-dwell");
+        document.getElementById("dwellStatus").textContent = "Dwell Timer: Triggered after 100s idle";
+      }, 100_000);
+    }
+
+    ["mousemove", "keydown", "pointerdown", "wheel"].forEach(evt => {
+      window.addEventListener(evt, resetDwellTimer, { passive: true });
+    });
+
+    // =========================================================================
+    // 5. MAIN VORTEX CANVAS + SVG FOURIER BRIDGE RENDERING
+    // =========================================================================
+    const vCanvas = document.getElementById("vortexCanvas");
+    const vCtx = vCanvas.getContext("2d");
+    let phase = 0;
+
+    function renderBERHBridges() {
+      const svg = document.getElementById("svg-layer");
+      // Keep <defs>, clear old paths
+      Array.from(svg.querySelectorAll("path")).forEach(p => p.remove());
+
+      const w = vCanvas.clientWidth;
+      const h = vCanvas.clientHeight;
+      const cx = w / 2;
+      const cy = h / 2;
+      const maxR = Math.min(w, h) * 0.43;
+
+      const count = Math.min(34, appState.fwdItems.length);
+      for (let i = 0; i < count; i += 2) {
+        const t1 = i * GOLDEN_ANGLE;
+        const r1 = maxR * INV_PHI_SQ;
+        const sNode = { x: cx + Math.cos(t1) * r1, y: cy + Math.sin(t1) * r1 };
+
+        const t2 = (i + 1) * GOLDEN_ANGLE + Math.PI;
+        const r2 = maxR * INV_PHI;
+        const eTarget = { x: cx + Math.cos(t2) * r2, y: cy + Math.sin(t2) * r2 };
+
+        drawBERHBridge(sNode, eTarget);
+      }
+    }
+
+    function drawMainVortex() {
+      const wrap = document.getElementById("stageWrap");
+      if (vCanvas.width !== wrap.clientWidth || vCanvas.height !== wrap.clientHeight) {
+        vCanvas.width = wrap.clientWidth;
+        vCanvas.height = wrap.clientHeight;
+        renderBERHBridges();
+      }
+      const w = vCanvas.width;
+      const h = vCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const maxR = Math.min(w, h) * 0.43;
+
+      vCtx.clearRect(0, 0, w, h);
+
+      // Outer shell R * φ^-1
+      vCtx.strokeStyle = "rgba(236, 201, 75, 0.5)";
+      vCtx.lineWidth = 1.5;
+      vCtx.beginPath();
+      vCtx.arc(cx, cy, maxR * INV_PHI, 0, Math.PI * 2);
+      vCtx.stroke();
+
+      // Dashed crimson ring R * φ^-2 ≈ 0.381966
+      vCtx.save();
+      vCtx.strokeStyle = "#e53e3e";
+      vCtx.lineWidth = 2;
+      vCtx.setLineDash([6, 5]);
+      vCtx.beginPath();
+      vCtx.arc(cx, cy, maxR * INV_PHI_SQ, 0, Math.PI * 2);
+      vCtx.stroke();
+      vCtx.restore();
+
+      // Plot streaming multilingual nodes
+      const items = appState.fwdItems;
+      vCtx.font = "12px monospace";
+      vCtx.textAlign = "center";
+      vCtx.textBaseline = "middle";
+
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const frac = i / Math.max(1, items.length);
+        const theta = i * GOLDEN_ANGLE + (it.parity === "EVEN" ? phase : -phase * (21 / 34));
+        const r = maxR * Math.sqrt(frac);
+        vCtx.fillStyle = it.parity === "EVEN" ? "#4fd1c5" : "#ecc94b";
+        vCtx.fillText(it.glyph, cx + Math.cos(theta) * r, cy + Math.sin(theta) * r);
+      }
+
+      vCtx.fillStyle = "#ffffff";
+      vCtx.font = "bold 18px serif";
+      vCtx.fillText("🜍‍☿‍🜔", cx, cy);
+
+      phase += 0.002;
+      requestAnimationFrame(drawMainVortex);
+    }
+
+    // =========================================================================
+    // 6. BROWSER MBR + FIXED VHD DISK IMAGE BUILDER & UNMOUNTER (WITH CHECKSUM)
+    // =========================================================================
+    // Computes the official Microsoft VHD specification one's-complement 32-bit checksum
+    function computeVhdFooterChecksum(u8, footerOffset) {
+      let sum = 0;
+      for (let i = 0; i < 512; i++) {
+        // Bytes 64..67 hold the checksum field itself and are treated as 0 during calculation
+        if (i >= 64 && i < 68) continue;
+        sum = (sum + u8[footerOffset + i]) >>> 0;
+      }
+      return (~sum) >>> 0;
+    }
+
+    function buildMbrAndVhdImage(payloadJsonString) {
+      const encoder = new TextEncoder();
+      const payloadBytes = encoder.encode(payloadJsonString);
+
+      // Align payload to 512-byte sectors + 512B MBR + 512B VHD Footer
+      const dataSectors = Math.max(1, Math.ceil(payloadBytes.length / 512));
+      const totalBytes = (1 + dataSectors + 1) * 512;
+      const diskBuffer = new ArrayBuffer(totalBytes);
+      const view = new DataView(diskBuffer);
+      const u8 = new Uint8Array(diskBuffer);
+
+      // --- Sector 0: Master Boot Record (MBR) + Partition Entry #1 ---
+      // Partition 1 entry at offset 0x1BE (446): Bootable (0x80), Type 0x83 (Linux/Data), LBA Start = 1
+      view.setUint8(446 + 0, 0x80);
+      view.setUint8(446 + 4, 0x83);
+      view.setUint32(446 + 8, 1, true);           // Start LBA = sector 1
+      view.setUint32(446 + 12, dataSectors, true); // Sector count
+      // MBR Signature 0x55AA at offset 510
+      view.setUint8(510, 0x55);
+      view.setUint8(511, 0xAA);
+
+      // --- Sector 1..N: Serialized Verified + Special Cases Payload ---
+      u8.set(payloadBytes, 512);
+
+      // --- Final Sector: Fixed VHD Footer ("conectix" signature + 32-bit checksum) ---
+      const footerOffset = totalBytes - 512;
+      const cookie = encoder.encode("conectix");
+      u8.set(cookie, footerOffset);
+      view.setUint32(footerOffset + 8, 0x00000002, false);  // Features: Reserved
+      view.setUint32(footerOffset + 12, 0x00010000, false); // File Format Version 1.0
+      view.setBigUint64(footerOffset + 16, 0xFFFFFFFFFFFFFFFFn, false); // Data Offset (Fixed VHD)
+      view.setUint32(footerOffset + 24, Math.floor((Date.now() - Date.UTC(2000, 0, 1)) / 1000), false); // VHD Timestamp (sec since Jan 1, 2000)
+      u8.set(encoder.encode("berh"), footerOffset + 28); // Creator Application
+      view.setUint32(footerOffset + 32, 0x00010000, false); // Creator Version
+      view.setUint32(footerOffset + 36, 0x5769326B, false); // Creator Host OS ("Wi2k")
+      view.setBigUint64(footerOffset + 40, BigInt(totalBytes - 512), false); // Original Size
+      view.setBigUint64(footerOffset + 48, BigInt(totalBytes - 512), false); // Current Size
+      view.setUint32(footerOffset + 60, 2, false); // Disk Type = 2 (Fixed Hard Disk)
+
+      // Write official one's-complement checksum at offset 64
+      const checksum = computeVhdFooterChecksum(u8, footerOffset);
+      view.setUint32(footerOffset + 64, checksum, false);
+
+      return { diskBuffer, checksum };
+    }
+
+    function parseAndValidateVhdBuffer(arrayBuffer) {
+      if (arrayBuffer.byteLength < 1536 || arrayBuffer.byteLength % 512 !== 0) {
+        throw new Error("Invalid disk size: must be sector-aligned (>= 1536 bytes).");
+      }
+      const view = new DataView(arrayBuffer);
+      const u8 = new Uint8Array(arrayBuffer);
+      const decoder = new TextDecoder();
+
+      // 1. Verify MBR 0x55AA Boot Signature
+      const sig0 = view.getUint8(510);
+      const sig1 = view.getUint8(511);
+      if (sig0 !== 0x55 || sig1 !== 0xAA) {
+        throw new Error(`Invalid MBR signature: 0x${sig0.toString(16)}${sig1.toString(16)} (expected 0x55AA).`);
+      }
+
+      // 2. Read Partition #1 LBA Start & Sector Count
+      const startLba = view.getUint32(446 + 8, true);
+      const sectorCount = view.getUint32(446 + 12, true);
+      const dataOffset = startLba * 512;
+      const dataByteLen = sectorCount * 512;
+      if (dataOffset + dataByteLen > arrayBuffer.byteLength - 512) {
+        throw new Error("MBR partition boundaries exceed VHD disk image size.");
+      }
+
+      // 3. Verify VHD Footer Cookie ("conectix") & One's-Complement Checksum
+      const footerOffset = arrayBuffer.byteLength - 512;
+      const cookie = decoder.decode(u8.subarray(footerOffset, footerOffset + 8));
+      if (cookie !== "conectix") {
+        throw new Error(`Missing VHD footer cookie (found "${cookie}", expected "conectix").`);
+      }
+
+      const storedChecksum = view.getUint32(footerOffset + 64, false);
+      const computedChecksum = computeVhdFooterChecksum(u8, footerOffset);
+      if (storedChecksum !== computedChecksum) {
+        throw new Error(
+          `VHD Checksum mismatch! Stored: 0x${storedChecksum.toString(16).toUpperCase()}, Computed: 0x${computedChecksum.toString(16).toUpperCase()}`
+        );
+      }
+
+      // 4. Extract & Parse JSON Payload from Partition #1 Sectors
+      const rawSlice = u8.subarray(dataOffset, dataOffset + dataByteLen);
+      const zeroPadIdx = rawSlice.indexOf(0);
+      const cleanBytes = zeroPadIdx === -1 ? rawSlice : rawSlice.subarray(0, zeroPadIdx);
+      const payload = JSON.parse(decoder.decode(cleanBytes));
+
+      return { payload, startLba, sectorCount, checksum: storedChecksum };
+    }
+
+    async function mountAndPipeVhdFile(file) {
+      const mountStatusEl = document.getElementById("vhdMountStatus");
+      try {
+        const buffer = await file.arrayBuffer();
+        const { payload, startLba, sectorCount, checksum } = parseAndValidateVhdBuffer(buffer);
+
+        // Reconstruct stream records from both verifiedPairs and specialCases
+        const records = [];
+        let idx = 0;
+
+        if (Array.isArray(payload.verifiedPairs)) {
+          for (const vp of payload.verifiedPairs) {
+            const stateVal = (parseInt(vp.fwdHex, 16) || 0) >>> 0;
+            const seedVal = (parseInt(vp.invHex, 16) || inverseMix(stateVal, vp.pass || 1)) >>> 0;
+            records.push({
+              index: idx++,
+              seed: seedVal,
+              state: stateVal,
+              hex: "0x" + stateVal.toString(16).toUpperCase().padStart(8, "0"),
+              glyph: vp.glyph || mapMultilingualGlyph(stateVal),
+              parity: vp.parity || ((stateVal & 1) === 0 ? "EVEN" : "ODD"),
+              pass: 1
+            });
+          }
+        }
+
+        if (Array.isArray(payload.specialCases)) {
+          for (const sc of payload.specialCases) {
+            const stateVal = (parseInt(sc.finalHex, 16) || 0) >>> 0;
+            const seedVal = inverseMix(stateVal, sc.passesExhausted || 1);
+            records.push({
+              index: idx++,
+              seed: seedVal,
+              state: stateVal,
+              hex: "0x" + stateVal.toString(16).toUpperCase().padStart(8, "0"),
+              glyph: sc.glyph || mapMultilingualGlyph(stateVal),
+              parity: sc.parity || ((stateVal & 1) === 0 ? "EVEN" : "ODD"),
+              pass: 1
+            });
+          }
+        }
+
+        if (records.length === 0) {
+          throw new Error("VHD partition parsed, but contained 0 stream records.");
+        }
+
+        resetStreamState();
+        const csHex = "0x" + checksum.toString(16).toUpperCase().padStart(8, "0");
+        mountStatusEl.textContent = `Mounted: LBA ${startLba} (${sectorCount} sect) | CRC ${csHex} OK`;
+
+        const readable = createMountedRecordsReadableStream(records);
+        const transformer = createSequentialTransformStream();
+        const writable = createScreenReaderWritableStream();
+
+        await readable.pipeThrough(transformer).pipeTo(writable);
+        renderBERHBridges();
+        showToast(`Unmounted ${records.length} records from ${file.name} (Checksum ${csHex} Verified)`);
+      } catch (err) {
+        mountStatusEl.textContent = `Mount Error: ${err.message}`;
+        showToast(`VHD Mount Failed: ${err.message}`);
+      }
+    }
+
+    async function handleOpenVhdClick() {
+      if (window.showOpenFilePicker) {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            types: [{ description: "Virtual Hard Disk Image", accept: { "application/octet-stream": [".vhd", ".img"] } }],
+            multiple: false
+          });
+          const file = await handle.getFile();
+          await mountAndPipeVhdFile(file);
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+      // Fallback hidden <input type="file"> when File System Access API is unavailable
+      const fallbackInput = document.getElementById("vhdFileFallbackInput");
+      fallbackInput.value = "";
+      fallbackInput.click();
+    }
+
+    async function exportVhdPackage() {
+      const packageObj = {
+        schema: "BERH_CRUCIBLE_VHD_V1",
+        timestamp: new Date().toISOString(),
+        verifiedPairs: appState.verifiedPairs,
+        specialCases: appState.specialCases
+      };
+      const { diskBuffer, checksum } = buildMbrAndVhdImage(JSON.stringify(packageObj, null, 2));
+      const csHex = "0x" + checksum.toString(16).toUpperCase().padStart(8, "0");
+      document.getElementById("vhdMountStatus").textContent =
+        `Built: ${diskBuffer.byteLength}B | VHD Footer CRC ${csHex}`;
+
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: "crucible_vortex_package.vhd",
+            types: [{ description: "Virtual Hard Disk Image", accept: { "application/octet-stream": [".vhd", ".img"] } }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(diskBuffer);
+          await writable.close();
+          showToast(`Saved ${diskBuffer.byteLength} bytes (MBR + VHD CRC ${csHex}) via File System Access API!`);
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+
+      // Fallback download if File System Access API is blocked
+      const blob = new Blob([diskBuffer], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "crucible_vortex_package.vhd";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${diskBuffer.byteLength} bytes (.vhd, CRC ${csHex}) package`);
+    }
+
+    // =========================================================================
+    // 7. UI TELEMETRY & EVENT WIRING
+    // =========================================================================
+    function updateTelemetryUI() {
+      document.getElementById("telemetryBar").textContent =
+        `Streamed: ${appState.streamedCount} | Verified Pairs: ${appState.verifiedPairs.length} | Conveyor Recycled: ${appState.recycledCount} | Special Cases: ${appState.specialCases.length}`;
+
+      document.getElementById("srHorizonBadge").textContent =
+        `Horizon: ${appState.verifiedPairs.length} paired`;
+
+      document.getElementById("srSummaryFooter").textContent =
+        `Active Falling: ${appState.fallingNodes.length} | Verified: ${appState.verifiedPairs.length} | Special: ${appState.specialCases.length}`;
+
+      document.getElementById("verifiedSinkLog").textContent = appState.verifiedPairs
+        .slice(-20).reverse()
+        .map(p => `[PASS ${p.pass} | ${p.parity}] FWD(${p.fwdHex}) ⇄ INV(${p.invHex}) ${p.glyph}`)
+        .join("\n");
+
+      document.getElementById("specialCasesLog").textContent = appState.specialCases
+        .slice(-20).reverse()
+        .map(s => `[SPECIAL | ${s.parity}] ${s.finalHex} ${s.glyph} (Exhausted ${s.passesExhausted} passes)`)
+        .join("\n");
+    }
+
+    document.getElementById("startStreamPipeBtn").addEventListener("click", launchReadablePipeline);
+    document.getElementById("triggerBridgeBtn").addEventListener("click", renderBERHBridges);
+    document.getElementById("exportVhdBtn").addEventListener("click", exportVhdPackage);
+    document.getElementById("mountVhdBtn").addEventListener("click", handleOpenVhdClick);
+    document.getElementById("vhdFileFallbackInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) {
+        mountAndPipeVhdFile(e.target.files[0]);
+      }
+    });
+
+    document.getElementById("opacitySlider").addEventListener("input", (e) => {
+      srOverlay.style.opacity = (parseInt(e.target.value, 10) / 100).toFixed(2);
+    });
+
+    document.getElementById("cornerSelect").addEventListener("change", (e) => {
+      const c = e.target.value;
+      srOverlay.style.top = c.startsWith("t") ? "46px" : "auto";
+      srOverlay.style.bottom = c.startsWith("b") ? "14px" : "auto";
+      srOverlay.style.left = c.endsWith("l") ? "384px" : "auto";
+      srOverlay.style.right = c.endsWith("r") ? "14px" : "auto";
+    });
+
+    document.getElementById("toggleOverlayBtn").addEventListener("click", () => {
+      srOverlay.classList.toggle("hidden-dwell");
+    });
+
+    document.getElementById("dwellModeBtn").addEventListener("click", (e) => {
+      dwellEnabled = !dwellEnabled;
+      e.target.textContent = `100s Dwell Auto: ${dwellEnabled ? "ON" : "OFF"}`;
+      if (dwellEnabled) resetDwellTimer();
+      else {
+        clearTimeout(dwellTimeout);
+        srOverlay.classList.remove("hidden-dwell");
+        document.getElementById("dwellStatus").textContent = "Dwell Timer: Manual Override Active";
+      }
+    });
+
+    document.getElementById("copyFullBtn").addEventListener("click", () => {
+      const f = appState.fwdItems.map(x => `${x.hex}:${x.glyph}`).join(" ");
+      const r = appState.revItems.map(x => `${x.hex}:${x.glyph}`).join(" ");
+      copyToClipboardSafe(`Forward:\n${f}\n\nReverse:\n${r}`, "Forward + Reverse streams");
+    });
+
+    document.getElementById("copyRevBtn").addEventListener("click", () => {
+      const str = appState.revItems.map(x => `${x.hex} ${x.glyph}`).join(" ← ");
+      copyToClipboardSafe(str, "Reverse Arrow stream");
+    });
+
+    // Boot
+    drawMainVortex();
+    animateScreenReaderCascade();
+    launchReadablePipeline();
+  </script>
+</body>
+</html>

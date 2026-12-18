@@ -1,14 +1,23 @@
+import fs from 'fs';
 import 'dotenv/config';
 import crypto from 'crypto';
 import http from 'http';
-import express, { Request, Response } from 'express';
+import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
-  FunctionDeclaration,
+  LIVING_SYSTEM_SOURCE_REGISTRY,
+  LIVING_SYSTEM_ANDROID_CERT_SHA256,
+  LIVING_SYSTEM_MATER_CERT_SHA256,
+  DEFAULT_TWA_RELEASE_CERT_SHA256,
+  buildAssetLinksStatements,
+  getLivingSystemPromptSummary,
+} from './src/data/livingSystemRegistry.ts';
+import {
+  type FunctionDeclaration,
   GoogleGenAI,
-  LiveServerMessage,
+  type LiveServerMessage,
   Modality,
   Type,
 } from '@google/genai';
@@ -17,22 +26,33 @@ import {
   callGeminiResilient,
   PRIMARY_GEMINI_MODEL,
   routeContextTriggeredChat,
-  SpecialistLane,
-} from './server/resilientRouter.js';
-import { registerBridgeRoutes } from './server/bridgeRoutes.js';
+  type SpecialistLane,
+} from './server/resilientRouter.ts';
+import { registerBridgeRoutes } from './server/bridgeRoutes.ts';
 import {
   createGatewayWebSocketServer,
   registerCloudAndGatewayRoutes,
-} from './server/cloudGatewayRoutes.js';
-import { registerGaiaRoutes } from './server/gaiaRoutes.js';
-import { registerEnclaveDriveRoutes } from './server/enclaveDriveRoutes.js';
+} from './server/cloudGatewayRoutes.ts';
+import { registerGaiaRoutes } from './server/gaiaRoutes.ts';
+import { registerEnclaveDriveRoutes } from './server/enclaveDriveRoutes.ts';
 import {
   registerGeminiSingularityRoutes,
   verifyFirebaseOperator,
-} from './server/geminiSingularityRoutes.js';
-import { registerIdentity3faRoutes } from './server/identity3faRoutes.js';
-import { registerEnclaveFusionRoutes } from './server/enclaveFusionRoutes.js';
-import { geminiKeyPool } from './server/keyPoolManager.js';
+} from './server/geminiSingularityRoutes.ts';
+import { registerIdentity3faRoutes } from './server/identity3faRoutes.ts';
+import { registerEnclaveFusionRoutes } from './server/enclaveFusionRoutes.ts';
+import {
+  createScreenShareWebSocketServer,
+  registerScreenShareEnclaveRoutes,
+} from './server/screenShareEnclaveRoutes.ts';
+import { geminiKeyPool } from './server/keyPoolManager.ts';
+import { registerNexusAdvancedRoutes } from './server/nexusAdvancedRoutes.ts';
+import { registerSecurity2faRoutes } from './server/security2faRoutes.ts';
+import { registerXjtermExecRoutes } from './server/xjtermExecRoutes.ts';
+import { registerCrystallineRoutes } from './server/crystallineRoutes.ts';
+import { registerIoKompressRoutes } from './server/ioKompressRoutes.ts';
+import { registerNexusIoEngineV51Routes } from './server/nexusIoEngineV51Routes.ts';
+import { registerStudioZipCompilerRoutes } from './server/studioZipCompilerRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -348,7 +368,7 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(
     express.json({
-      limit: '25mb',
+      limit: '35mb',
       verify: (req, _res, buf) => {
         (req as Request & { rawBody?: Buffer }).rawBody = buf;
       },
@@ -368,6 +388,70 @@ async function startServer() {
       primaryModel: PRIMARY_GEMINI_MODEL,
       fallbackModel: 'gemini-3.1-flash-lite',
       keyPoolSlots: geminiKeyPool.getStatusSnapshot().configuredSlots,
+    });
+  });
+
+  // ── Canonical Digital Asset Links (Android TWA / PWA Verification & Custom Domain Connector) ──
+  const handleAssetLinksRequest = (_req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', '*');
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+    res.setHeader('X-Living-System-Connector', 'Nexus-Studio-AssetLinks-v2');
+
+    const diskPath = path.resolve(__dirname, 'public', '.well-known', 'assetlinks.json');
+    if (fs.existsSync(diskPath)) {
+      try {
+        const raw = fs.readFileSync(diskPath, 'utf8');
+        res.type('application/json').send(raw);
+        return;
+      } catch {
+        // Fall back to generated statements below
+      }
+    }
+    const statements = buildAssetLinksStatements('io.nexusstudio.forensic.twa', [
+      LIVING_SYSTEM_ANDROID_CERT_SHA256,
+      DEFAULT_TWA_RELEASE_CERT_SHA256,
+    ]);
+    res.json(statements);
+  };
+
+  app.get('/.well-known/assetlinks.json', handleAssetLinksRequest);
+  app.options('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', '*');
+    res.status(204).end();
+  });
+
+  // ── Living System Federated Registry & Model Convergence API ──
+  app.get('/api/living-system/registry', (req: Request, res: Response) => {
+    const customDomain = req.query.customDomain ? String(req.query.customDomain).trim() : '';
+    const packageName = req.query.packageName
+      ? String(req.query.packageName).trim()
+      : 'io.nexusstudio.forensic.twa';
+    const baseUrl = getAppBaseUrl(req);
+
+    const assetLinks = buildAssetLinksStatements(packageName, [
+      LIVING_SYSTEM_ANDROID_CERT_SHA256,
+      DEFAULT_TWA_RELEASE_CERT_SHA256,
+    ]);
+
+    res.json({
+      ok: true,
+      packageName,
+      customDomain: customDomain || new URL(baseUrl).hostname,
+      upstreamOrigin: baseUrl,
+      fingerprints: {
+        androidLivingSystem: LIVING_SYSTEM_ANDROID_CERT_SHA256,
+        materRootGenesis: LIVING_SYSTEM_MATER_CERT_SHA256,
+        twaReleaseKeystore: DEFAULT_TWA_RELEASE_CERT_SHA256,
+      },
+      sources: LIVING_SYSTEM_SOURCE_REGISTRY,
+      assetLinksStatements: assetLinks,
+      assetLinksUrl: `${baseUrl}/.well-known/assetlinks.json`,
+      promptSummary: getLivingSystemPromptSummary(),
     });
   });
 
@@ -391,6 +475,30 @@ async function startServer() {
 
   // ── Enclave Multi-ZIP Fusion Compiler & Interactive Immersive Walkthrough Presenter ──
   registerEnclaveFusionRoutes(app, getGeminiClient, __dirname);
+
+  // ── HTTPS Bidirectional Screen Share & Per-Side Send/Receive File Enclave ──
+  registerScreenShareEnclaveRoutes(app, __dirname, getAppBaseUrl);
+
+  // ── Azazel, Galois, Symplectic & Advanced Math Routes ──
+  registerNexusAdvancedRoutes(app);
+
+  // ── Security & Dual 2FA Verification System (TOTP RFC 6238, Backup Codes, Challenge/Introspect API) ──
+  registerSecurity2faRoutes(app, __dirname);
+
+  // ── xjterm External Link Viewer (xdg-open) & Safe Server Terminal Runner ──
+  registerXjtermExecRoutes(app, __dirname);
+
+  // ── Crystalline v1 Admission Machinery (ADAM, Ed25519, TDoc, Molten Diamond, CRYPT Merkle Registry) ──
+  registerCrystallineRoutes(app, __dirname);
+
+  // ── NEXUS I/O-KOMPRESS v1.0 Binary Frame, ReversibleARX & Cryptography Audit Pipeline ──
+  registerIoKompressRoutes(app);
+
+  // ── NEXUS Enterprise I/O Engine V5.1 (Uv | Bun | Pip, Bellman Q-Learning & ARX-256) ──
+  registerNexusIoEngineV51Routes(app);
+
+  // ── Hosted Right-Side Studio ZIP Compiler & Package Bundler (esbuild VFS) ──
+  registerStudioZipCompilerRoutes(app);
 
   // ── 1. Multi-Turn Context-Triggered Gemini Router (Free-First, Seeded, 429 Recovery, Maps/Search/GitHub Open-Source Fallback) ──
   const handleContextRoutedChat = async (req: Request, res: Response) => {
@@ -2226,10 +2334,11 @@ Your mission is to:
     });
   }
 
-  // ── HTTP Server + Unified WebSocket Upgrade Router (/ws/live & /ws/gateway) ──
+  // ── HTTP Server + Unified WebSocket Upgrade Router (/ws/live, /ws/gateway & /ws/screenshare) ──
   const server = http.createServer(app);
   const wss = new WebSocketServer({ noServer: true });
   const gatewayWss = createGatewayWebSocketServer(__dirname);
+  const screenShareWss = createScreenShareWebSocketServer();
 
   server.on('upgrade', (request, socket, head) => {
     const pathname = new URL(
@@ -2247,6 +2356,13 @@ Your mission is to:
     if (pathname === '/ws/gateway') {
       gatewayWss.handleUpgrade(request, socket, head, (ws) => {
         gatewayWss.emit('connection', ws, request);
+      });
+      return;
+    }
+
+    if (pathname === '/ws/screenshare') {
+      screenShareWss.handleUpgrade(request, socket, head, (ws) => {
+        screenShareWss.emit('connection', ws, request);
       });
       return;
     }

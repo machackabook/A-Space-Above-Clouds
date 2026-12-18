@@ -1023,6 +1023,584 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AzazelReceipt": {
+      "title": "AzazelReceipt",
+      "description": "Immutable append-only cryptographic receipt for AZAZEL::SEQUENTIAL proof-gate evaluations and atomic commits.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sequenceIndex": {
+          "type": "integer"
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["COMMITTED", "REJECTED"]
+        },
+        "priorStateHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "candidateStateHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "resultingStateHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "revisionAfter": {
+          "type": "integer"
+        },
+        "gatesPassed": {
+          "type": "integer"
+        },
+        "gatesTotal": {
+          "type": "integer"
+        },
+        "failedGateIds": {
+          "type": "array",
+          "description": "Up to 10 failed proof gate identifiers"
+        },
+        "artifactsDigest": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "prevReceiptHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "receiptHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "clientTimestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sequenceIndex",
+        "decision",
+        "priorStateHash",
+        "candidateStateHash",
+        "resultingStateHash",
+        "revisionAfter",
+        "gatesPassed",
+        "gatesTotal",
+        "failedGateIds",
+        "artifactsDigest",
+        "prevReceiptHash",
+        "receiptHash",
+        "summary",
+        "clientTimestamp",
+        "createdAt"
+      ]
+    },
+    "Security2faConfig": {
+      "title": "Security2faConfig",
+      "description": "Owner-scoped non-secret 2FA enrollment metadata, key fingerprint, and Studio step-up guard policies.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "totpEnabled": { "type": "boolean" },
+        "totpIssuer": { "type": "string", "maxLength": 80 },
+        "totpAccountLabel": { "type": "string", "maxLength": 140 },
+        "totpFingerprint": { "type": "string", "maxLength": 64 },
+        "totpEnrolledAt": { "type": "string", "maxLength": 64 },
+        "backupCodesRemaining": { "type": "integer", "minimum": 0, "maximum": 16 },
+        "backupCodesGeneratedAt": { "type": "string", "maxLength": 64 },
+        "phone2faEnabled": { "type": "boolean" },
+        "guardVaultAccess": { "type": "boolean" },
+        "guardAdbBridge": { "type": "boolean" },
+        "guardPolicyChanges": { "type": "boolean" },
+        "guardExports": { "type": "boolean" },
+        "guardSessionLock": { "type": "boolean" },
+        "guardCrystallineClearance": { "type": "boolean" },
+        "guardKeyRotation": { "type": "boolean" },
+        "guardCryptAdmission": { "type": "boolean" },
+        "sessionTtlMinutes": { "type": "integer", "minimum": 5, "maximum": 240 },
+        "lastVerifiedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "totpEnabled",
+        "totpIssuer",
+        "totpAccountLabel",
+        "totpFingerprint",
+        "backupCodesRemaining",
+        "phone2faEnabled",
+        "guardVaultAccess",
+        "guardAdbBridge",
+        "guardPolicyChanges",
+        "guardExports",
+        "guardSessionLock",
+        "sessionTtlMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SecurityAuditEvent": {
+      "title": "SecurityAuditEvent",
+      "description": "Owner-scoped immutable append-only 2FA verification and security guard audit event.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "totp_setup",
+            "totp_activated",
+            "totp_disabled",
+            "challenge_issued",
+            "challenge_verified",
+            "challenge_failed",
+            "backup_used",
+            "backup_regenerated",
+            "policy_updated",
+            "session_locked",
+            "external_verify"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": ["totp", "backup_code", "phone_otp", "system", "token_introspect"]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["SUCCESS", "FAILED", "LOCKED", "INFO"]
+        },
+        "actionScope": { "type": "string", "maxLength": 80 },
+        "targetLabel": { "type": "string", "maxLength": 140 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "receiptHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "clientTimestamp": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "eventType",
+        "method",
+        "outcome",
+        "actionScope",
+        "targetLabel",
+        "summary",
+        "receiptHash",
+        "clientTimestamp",
+        "createdAt"
+      ]
+    },
+    "CrystallinePolicy": {
+      "title": "CrystallinePolicy",
+      "description": "Owner-scoped deterministic default-deny ADAM admission policy defining version bounds, explicit capability grants, required evidence, expiration, and revoked digests.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "maxLength": 120 },
+        "divisionId": {
+          "type": "string",
+          "enum": ["crypt_sovereign", "adam_authority", "molten_diamond", "sovereign_defense", "public_intake"]
+        },
+        "minVersion": { "type": "string", "maxLength": 32 },
+        "allowedCapabilities": { "type": "array", "description": "Up to 20 explicitly granted capability strings" },
+        "requiredEvidenceTypes": { "type": "array", "description": "Up to 12 required verification evidence types" },
+        "revokedDigests": { "type": "array", "description": "Up to 30 revoked BLAKE2b/SHA-256 hex digests" },
+        "requireParentLineage": { "type": "boolean" },
+        "requireValidSignature": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "policyHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "divisionId",
+        "minVersion",
+        "allowedCapabilities",
+        "requiredEvidenceTypes",
+        "revokedDigests",
+        "requireParentLineage",
+        "requireValidSignature",
+        "active",
+        "expiresAt",
+        "policyHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CrystallineTdocTransition": {
+      "title": "CrystallineTdocTransition",
+      "description": "Owner-scoped immutable append-only TDoc admission lifecycle transition signed with Ed25519 and chained via BLAKE2b-256.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sequenceIndex": { "type": "integer" },
+        "candidateId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateName": { "type": "string", "maxLength": 160 },
+        "version": { "type": "string", "maxLength": 32 },
+        "divisionId": {
+          "type": "string",
+          "enum": ["crypt_sovereign", "adam_authority", "molten_diamond", "sovereign_defense", "public_intake"]
+        },
+        "fromState": {
+          "type": "string",
+          "enum": ["NONE", "CANDIDATE", "INSPECTED", "AUTHORIZED", "MOLTEN_DIAMOND", "CRYSTALLINE", "CRYPT_ACCEPTED", "DENIED", "QUARANTINED"]
+        },
+        "toState": {
+          "type": "string",
+          "enum": ["CANDIDATE", "INSPECTED", "AUTHORIZED", "MOLTEN_DIAMOND", "CRYSTALLINE", "CRYPT_ACCEPTED", "DENIED", "QUARANTINED"]
+        },
+        "executionTicketId": { "type": "string", "maxLength": 128 },
+        "parentTransitionId": { "type": "string", "maxLength": 128 },
+        "adamDecisionHash": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "evidenceDigest": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "prevLedgerHash": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "recordHash": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "keyId": { "type": "string", "maxLength": 80 },
+        "ed25519Signature": { "type": "string", "maxLength": 256 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "clientTimestamp": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "sequenceIndex",
+        "candidateId",
+        "candidateName",
+        "version",
+        "divisionId",
+        "fromState",
+        "toState",
+        "executionTicketId",
+        "parentTransitionId",
+        "adamDecisionHash",
+        "evidenceDigest",
+        "prevLedgerHash",
+        "recordHash",
+        "keyId",
+        "ed25519Signature",
+        "summary",
+        "clientTimestamp",
+        "createdAt"
+      ]
+    },
+    "CrystallineCryptRecord": {
+      "title": "CrystallineCryptRecord",
+      "description": "Owner-scoped CRYPT registry admission record containing Merkle membership proof, signed checkpoint anchor, and division-specified PIETAS seal authorization.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateName": { "type": "string", "maxLength": 160 },
+        "version": { "type": "string", "maxLength": 32 },
+        "sourceRef": { "type": "string", "maxLength": 240 },
+        "divisionId": {
+          "type": "string",
+          "enum": ["crypt_sovereign", "adam_authority", "molten_diamond", "sovereign_defense", "public_intake"]
+        },
+        "classification": {
+          "type": "string",
+          "enum": ["CRYSTALLINE", "CRYPT_ACCEPTED", "REVOKED"]
+        },
+        "pietasSealAuthorized": { "type": "boolean" },
+        "blake2b256": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "merkleLeafHash": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "merkleRoot": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "merkleProof": { "type": "array", "description": "Up to 24 Merkle proof step strings (side:hex)" },
+        "checkpointId": { "type": "string", "maxLength": 128 },
+        "keyId": { "type": "string", "maxLength": 80 },
+        "checkpointSignature": { "type": "string", "maxLength": 256 },
+        "revocationReason": { "type": "string", "maxLength": 300 },
+        "admittedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "candidateId",
+        "candidateName",
+        "version",
+        "sourceRef",
+        "divisionId",
+        "classification",
+        "pietasSealAuthorized",
+        "blake2b256",
+        "merkleLeafHash",
+        "merkleRoot",
+        "merkleProof",
+        "checkpointId",
+        "keyId",
+        "checkpointSignature",
+        "admittedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HtosCanonicalCheckpoint": {
+      "title": "HtosCanonicalCheckpoint",
+      "description": "Owner-scoped immutable HT-OS 0.2 canonical state checkpoint capturing versioned state digest, operating cycle phase, and separated integrity/authenticity/authorization status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "architecture": { "type": "string", "maxLength": 32 },
+        "revision": { "type": "integer" },
+        "parentRevision": { "type": "integer" },
+        "cyclePhase": {
+          "type": "string",
+          "enum": ["OBSERVE", "MODEL", "GENERATE", "SIMULATE", "MEASURE", "VERIFY", "APPROVE", "CHECKPOINT", "LEARN"]
+        },
+        "operatorName": { "type": "string", "maxLength": 120 },
+        "inputStateDigest": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "outputStateDigest": { "type": "string", "maxLength": 64, "pattern": "^[a-fA-F0-9]{64}$" },
+        "contentIntegrityVerified": { "type": "boolean" },
+        "authenticityStatus": { "type": "string", "enum": ["VERIFIED_OPERATOR", "LOCAL_SESSION", "UNVERIFIED"] },
+        "authorizationStatus": { "type": "string", "enum": ["APPROVED", "PENDING", "DENIED"] },
+        "statePayloadJson": { "type": "string", "maxLength": 64000 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "clientTimestamp": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "architecture",
+        "revision",
+        "parentRevision",
+        "cyclePhase",
+        "operatorName",
+        "inputStateDigest",
+        "outputStateDigest",
+        "contentIntegrityVerified",
+        "authenticityStatus",
+        "authorizationStatus",
+        "statePayloadJson",
+        "summary",
+        "clientTimestamp",
+        "createdAt"
+      ]
+    },
+    "HtosEvolutionCandidate": {
+      "title": "HtosEvolutionCandidate",
+      "description": "Owner-scoped HT-OS 0.2 evolution candidate record preserving both promoted improvements and failed experimental runs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateName": { "type": "string", "maxLength": 140 },
+        "targetComponent": { "type": "string", "maxLength": 80 },
+        "baseRevision": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["EXPERIMENTAL_FAILED", "EVALUATED", "APPROVED", "PROMOTED", "ROLLED_BACK", "BLOCKED_PROTECTED"]
+        },
+        "baselineScore": { "type": "number" },
+        "candidateScore": { "type": "number" },
+        "latencyDeltaMs": { "type": "number" },
+        "memoryDeltaKb": { "type": "number" },
+        "residualError": { "type": "number" },
+        "regressionPassed": { "type": "boolean" },
+        "verificationNote": { "type": "string", "maxLength": 500 },
+        "checkpointId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "candidateName",
+        "targetComponent",
+        "baseRevision",
+        "status",
+        "baselineScore",
+        "candidateScore",
+        "latencyDeltaMs",
+        "memoryDeltaKb",
+        "residualError",
+        "regressionPassed",
+        "verificationNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GaiaDriveAuditSnapshot": {
+      "title": "GaiaDriveAuditSnapshot",
+      "description": "Owner-scoped persistent Google Drive deep-dive and local forensic artifact metadata with strict redaction.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driveFileId": { "type": "string", "maxLength": 160 },
+        "path": { "type": "string", "maxLength": 320 },
+        "name": { "type": "string", "maxLength": 160 },
+        "extension": { "type": "string", "maxLength": 24 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "sourceOrigin": { "type": "string", "enum": ["local", "google_drive"] },
+        "sha256": { "type": "string", "maxLength": 128 },
+        "byteSize": { "type": "integer" },
+        "lastModifiedIso": { "type": "string", "maxLength": 64 },
+        "evidenceClass": { "type": "string", "enum": ["VERIFIED", "OBSERVED", "REPORTED", "INFERRED", "PROPOSED"] },
+        "sensitivity": { "type": "string", "enum": ["PUBLIC", "INTERNAL", "SENSITIVE_REDACTED", "RESTRICTED_SECRET_DETECTED"] },
+        "isEnclave": { "type": "boolean" },
+        "isHidden": { "type": "boolean" },
+        "isCritical": { "type": "boolean" },
+        "redactionCount": { "type": "integer" },
+        "keywordHitCount": { "type": "integer" },
+        "extractedTableNames": { "type": "array", "items": { "type": "string", "maxLength": 64 } },
+        "notes": { "type": "string", "maxLength": 400 },
+        "remembralFnv32": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "driveFileId",
+        "path",
+        "name",
+        "extension",
+        "mimeType",
+        "sourceOrigin",
+        "sha256",
+        "byteSize",
+        "lastModifiedIso",
+        "evidenceClass",
+        "sensitivity",
+        "isEnclave",
+        "isHidden",
+        "isCritical",
+        "redactionCount",
+        "keywordHitCount",
+        "extractedTableNames",
+        "notes",
+        "remembralFnv32",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GoogleEndpointRecord": {
+      "title": "GoogleEndpointRecord",
+      "description": "Owner-scoped persistent Google Workspace service connecting endpoints and non-secret peer endpoint bindings.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "endpointKind": {
+          "type": "string",
+          "enum": ["google_workspace_service", "google_account_binding", "google_drive_folder", "google_aistudio_peer", "url_database_entry", "custom_zip_endpoint"]
+        },
+        "serviceName": { "type": "string", "maxLength": 140 },
+        "endpointUrl": { "type": "string", "maxLength": 320 },
+        "accountLabel": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["CONNECTED", "CACHED_REAUTH_NEEDED", "DISCOVERED", "ACTIVE"] },
+        "itemCount": { "type": "integer" },
+        "scopes": { "type": "array", "items": { "type": "string", "maxLength": 120 } },
+        "metadataSummary": { "type": "string", "maxLength": 400 },
+        "remembralFnv32": { "type": "string", "maxLength": 16 },
+        "lastSyncedUtc": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "endpointKind",
+        "serviceName",
+        "endpointUrl",
+        "accountLabel",
+        "status",
+        "itemCount",
+        "scopes",
+        "metadataSummary",
+        "remembralFnv32",
+        "lastSyncedUtc",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NexusRemembralState": {
+      "title": "NexusRemembralState",
+      "description": "Owner-scoped FNV-1a ISO .beat 30-second Remembral session checkpoint and picosecond clock state.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "activeTab": { "type": "string", "maxLength": 64 },
+        "rightPanelOpen": { "type": "boolean" },
+        "rightPanelTab": { "type": "string", "enum": ["zip-studio", "packages", "canvas", "sessions"] },
+        "selectedPackageId": { "type": "string", "maxLength": 128 },
+        "auditedArtifactCount": { "type": "integer" },
+        "driveArtifactCount": { "type": "integer" },
+        "connectedEndpointCount": { "type": "integer" },
+        "linkedAccountEmails": { "type": "array", "items": { "type": "string", "maxLength": 140 } },
+        "lastDriveScanUtc": { "type": "string", "maxLength": 64 },
+        "isoUtc": { "type": "string", "maxLength": 64 },
+        "swatchBeat": { "type": "string", "maxLength": 16 },
+        "beat30Slot": { "type": "integer" },
+        "epochPs": { "type": "string", "maxLength": 48 },
+        "sessionElapsedPs": { "type": "string", "maxLength": 48 },
+        "fnv1a32": { "type": "string", "maxLength": 16 },
+        "fnv1a64": { "type": "string", "maxLength": 32 },
+        "summary": { "type": "string", "maxLength": 320 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "activeTab",
+        "rightPanelOpen",
+        "rightPanelTab",
+        "selectedPackageId",
+        "auditedArtifactCount",
+        "driveArtifactCount",
+        "connectedEndpointCount",
+        "linkedAccountEmails",
+        "lastDriveScanUtc",
+        "isoUtc",
+        "swatchBeat",
+        "beat30Slot",
+        "epochPs",
+        "sessionElapsedPs",
+        "fnv1a32",
+        "fnv1a64",
+        "summary",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1081,6 +1659,50 @@
     "/users/{userId}/enclave_fusions/{fusionId}": {
       "schema": { "$ref": "#/entities/EnclaveFusionApp" },
       "description": "Owner-scoped multi-ZIP Enclave compiled applications with interactive walkthrough decks and conversational edit logs."
+    },
+    "/users/{userId}/azazel_receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/AzazelReceipt" },
+      "description": "Owner-scoped immutable append-only AZAZEL::SEQUENTIAL execution receipts."
+    },
+    "/users/{userId}/security_2fa/{configId}": {
+      "schema": { "$ref": "#/entities/Security2faConfig" },
+      "description": "Owner-scoped non-secret 2FA enrollment metadata and Studio security guard policy settings."
+    },
+    "/users/{userId}/security_audit_logs/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityAuditEvent" },
+      "description": "Owner-scoped immutable append-only 2FA verification and security audit trail."
+    },
+    "/users/{userId}/crystalline_policies/{policyId}": {
+      "schema": { "$ref": "#/entities/CrystallinePolicy" },
+      "description": "Owner-scoped classified ADAM default-deny admission policies."
+    },
+    "/users/{userId}/crystalline_tdoc_transitions/{transitionId}": {
+      "schema": { "$ref": "#/entities/CrystallineTdocTransition" },
+      "description": "Owner-scoped immutable append-only Ed25519-signed TDoc admission lifecycle transitions."
+    },
+    "/users/{userId}/crystalline_crypt_registry/{recordId}": {
+      "schema": { "$ref": "#/entities/CrystallineCryptRecord" },
+      "description": "Owner-scoped CRYPT registry admissions, Merkle membership proofs, signed checkpoints, and division PIETAS seals."
+    },
+    "/users/{userId}/htos_checkpoints/{checkpointId}": {
+      "schema": { "$ref": "#/entities/HtosCanonicalCheckpoint" },
+      "description": "Owner-scoped immutable HT-OS 0.2 canonical state checkpoints and rollback anchors."
+    },
+    "/users/{userId}/htos_candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/HtosEvolutionCandidate" },
+      "description": "Owner-scoped HT-OS 0.2 evolution candidates preserving both promoted updates and failed experimental records."
+    },
+    "/users/{userId}/gaia_drive_audits/{auditId}": {
+      "schema": { "$ref": "#/entities/GaiaDriveAuditSnapshot" },
+      "description": "Owner-scoped persistent Google Drive deep-dive audit snapshots and SHA-256 catalog entries."
+    },
+    "/users/{userId}/google_endpoints/{endpointId}": {
+      "schema": { "$ref": "#/entities/GoogleEndpointRecord" },
+      "description": "Owner-scoped persistent Google Workspace service connecting endpoints and non-secret peer endpoint bindings."
+    },
+    "/users/{userId}/nexus_remembral_state/{stateId}": {
+      "schema": { "$ref": "#/entities/NexusRemembralState" },
+      "description": "Owner-scoped FNV-1a ISO .beat 30-second Remembral session checkpoint and picosecond clock state."
     }
   }
 }

@@ -1,0 +1,257 @@
+{
+  "schema": "gaia.source.v1",
+  "sources": [
+    {
+      "name": "sovereign_nexus_overclockit.html",
+      "bytes": 13105,
+      "sha256": "31950825bc9cdc0a76dcb3326e61402f1acd845039264b307eda53f869dc1819",
+      "kind": ".html"
+    },
+    {
+      "name": "Project Chimera_ Nexus Core Interface (Osmosis Protocol Active).html",
+      "bytes": 26612,
+      "sha256": "f414fdea9c18f5d8a85c59e4d784e5d6db6224747096e4781ae6cd1e7c5b8224",
+      "kind": ".html"
+    },
+    {
+      "name": "Self Governing Runtime Architecture.txt",
+      "bytes": 1444,
+      "sha256": "5e04858ee23f541bd610e0d8785d64dc70b8ccb62fee5e69e13d76c3849efeb7",
+      "kind": ".txt"
+    },
+    {
+      "name": "omni-ide-singularity-quine.zip",
+      "bytes": 18047,
+      "sha256": "656c6a90a4100b5fdd152b7b49eca8dc9a78d53d53e034fd39f3df22db8d0530",
+      "kind": ".zip"
+    },
+    {
+      "name": "Project Chimera_ The Genesis Logs.html",
+      "bytes": 19675,
+      "sha256": "bb9c3f4d4c075915f57c5a0c3bb823e0c5b38b90701c24e21aa95544093dba3e",
+      "kind": ".html"
+    },
+    {
+      "name": "Hamiltonian-Singularity-Clock.html",
+      "bytes": 200865,
+      "sha256": "2ac825e3865910261204a83b66fb9ec37a34258df12779a3c608c0b872d7f240",
+      "kind": ".html"
+    },
+    {
+      "name": "Memory Fabric Kronosphere (2).html",
+      "bytes": 21602,
+      "sha256": "36d86e28f17c456ffaf7209dd2576e04d6b485da57296ae5fd0100fd046dc31f",
+      "kind": ".html"
+    },
+    {
+      "name": "Android Wallpaper Configuration.txt",
+      "bytes": 5602,
+      "sha256": "7395c519bfb0e2ae544170368edfd15b845d595256313f9f85dbfa364b55cd65",
+      "kind": ".txt"
+    },
+    {
+      "name": "nexus_x5f_gaia_x5f_existential_x5f_core.html",
+      "bytes": 903031,
+      "sha256": "7e5d211717a405fe7588230bd86993370c96070c67926c083e6ce70ecf3b7520",
+      "kind": ".html"
+    },
+    {
+      "name": "HOME.\u00c6.20260127_080615-COPY.dmg",
+      "bytes": 168460288,
+      "sha256": "c6269921b924089ef5f5ecafe881b90c799e4e60c0e5a9baac8762ddc2ffa100",
+      "kind": ".dmg"
+    },
+    {
+      "name": "Copy of Gaia Nexus LLM Guidance\n",
+      "bytes": 248245,
+      "sha256": "ac729c96abc1e9f910f9ab9c5f733f27a103f518b17197493dc8930bcc1be466",
+      "kind": ""
+    },
+    {
+      "name": "\u269b\ufe0f Cosmic Guardian \u2014 Polyglot Embed Field_copy.PDF.pdf",
+      "bytes": 6683990,
+      "sha256": "231e25e78fcb13143adbeffcad848674d19a330cecebade1ca568f3d733cb11b",
+      "kind": ".pdf"
+    },
+    {
+      "name": "tdoc-8842_CosmicGuardian_PolyglotEmbed.html",
+      "bytes": 4006600,
+      "sha256": "7b487d0260571cf4a2b42663fefed8b4f861fcce3eeabbd25c7e2abc5fb90e8c",
+      "kind": ".html"
+    },
+    {
+      "name": "Weaviate-Transform.js",
+      "bytes": 3235,
+      "sha256": "db255e2620cc3206f0f3e418bf5f1cdc33dfc829297a33d905a37a59f904369b",
+      "kind": ".js"
+    },
+    {
+      "name": "Neural Field Aggregation Explanation.txt",
+      "bytes": 1766,
+      "sha256": "9fcc06b57d9faca14c6dbfb9d28889158660cf5d4133f6b36793f1548b7f3a37",
+      "kind": ".txt"
+    },
+    {
+      "name": "Optimize Finances With Stripe GitHub.txt",
+      "bytes": 4726,
+      "sha256": "31985ebba64e38dfa1d7b7fd8d27535e16369de692219449a0035a40e4a776be",
+      "kind": ".txt"
+    },
+    {
+      "name": "Locate Memory Fabric.txt",
+      "bytes": 2597,
+      "sha256": "ee7eb10dade4936f4c307eacc3ace88e4ea1905fa1ea5b989c650c3a841f71c5",
+      "kind": ".txt"
+    },
+    {
+      "name": "Copy of Multi-Account Forensic Audit & IP Verification Specification",
+      "bytes": 106128,
+      "sha256": "111824c9f56216a305de246e9ec75fd783d483cbc37cb8bca673967d42b4c1b1",
+      "kind": ""
+    },
+    {
+      "name": "Termux geminicli setup.txt",
+      "bytes": 12216,
+      "sha256": "278cdcd779d559307d2f83242c69f767cb3b8d2ef660a29b6d290097c1d3565f",
+      "kind": ".txt"
+    },
+    {
+      "name": "Server.js",
+      "bytes": 6154,
+      "sha256": "4736d31ec3371fb59f287b18902efb9947f98902d1500dea84bdf92eeab02fae",
+      "kind": ".js"
+    },
+    {
+      "name": "three.min_o18D.js",
+      "bytes": 603445,
+      "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
+      "kind": ".js"
+    },
+    {
+      "name": "Yahweh-Hamiltonian-Carousel-Os.html",
+      "bytes": 228577,
+      "sha256": "c17f8d333964453d2d293b63b84a9927476d0fa0b3df4d03d52d5152c22febed",
+      "kind": ".html"
+    },
+    {
+      "name": "tdoc-8842_ss_install_html_repo.sh",
+      "bytes": 5506,
+      "sha256": "40c84cf6e9d15abab8270c522b5818921679e08debb858cfb3cfbf397e328f79",
+      "kind": ".sh"
+    },
+    {
+      "name": "omni_nexus_prime_quantum_void_llm_uplink.html",
+      "bytes": 28846,
+      "sha256": "ccea7a8b79b68ab66b830adeb6ba12e8c7ec97a26d510d2758ad3b13856ce3ad",
+      "kind": ".html"
+    },
+    {
+      "name": "Nexus-Spine-True-Api-Calls-Fixed.html",
+      "bytes": 46045,
+      "sha256": "720d2d46fe95953b3ffc2798a59fc0205f014b2f03d82e2eabad6ede02e66ab2",
+      "kind": ".html"
+    },
+    {
+      "name": "Yahweh-Hamiltonian-Carousel-Os (EYEPupil).html",
+      "bytes": 246171,
+      "sha256": "a734cfc7be153fc1644c9888ae15a001f79eb383fcffc2d7ea04eeae37156a1e",
+      "kind": ".html"
+    },
+    {
+      "name": "QuantumVoidEngine Enhanced runtiemgemini-code-1788305040737.html",
+      "bytes": 8703,
+      "sha256": "3f7806e5c7d7f315f63b0a78ca3d029351c98001844f268e0622b4a9665ec79e",
+      "kind": ".html"
+    },
+    {
+      "name": "ALLAH-Nexus-Enclave-Protocol-2.0-CLEAN-1.md",
+      "bytes": 4770,
+      "sha256": "1733694a48e698cf5baca0d60adb839d54209eb0c4de5509b7265d093d029f8f",
+      "kind": ".md"
+    },
+    {
+      "name": "a_digital_animated_looping_animated_webhp_format_d.png",
+      "bytes": 2626098,
+      "sha256": "12a070bb02ac01d76b89d36caa12c04773b305bd65eac1fdf8d452d46daa2c8d",
+      "kind": ".png"
+    },
+    {
+      "name": "Drive Registry Update.txt",
+      "bytes": 2117,
+      "sha256": "ff2ead1696c453097b28f6eb3d81f9551ec889e2d80df87e143d41d59e1af292",
+      "kind": ".txt"
+    },
+    {
+      "name": "TDoc 9208 Evolution.txt",
+      "bytes": 2918,
+      "sha256": "e93a725c0cb462a487c61c71c24c03d9f912847cbd81e6e6d38af8dd23321c36",
+      "kind": ".txt"
+    },
+    {
+      "name": "the-scribe-of-nexus (1).zip",
+      "bytes": 249949,
+      "sha256": "b4bf45d0cc1dcfddd855b237a13182061114acae7452b3a13b00364792d23b32",
+      "kind": ".zip"
+    },
+    {
+      "name": "HiveSynergy Initialization Code.txt",
+      "bytes": 1294,
+      "sha256": "5fc215a0bbf4f7f3fb4df55f2393ccf7e5f6d2b2ce0d3a1cc8908361d21b481c",
+      "kind": ".txt"
+    },
+    {
+      "name": "Public Sharing Discovery.txt",
+      "bytes": 4385,
+      "sha256": "3e3e6b60bea4f089572be2518446edc63c6eb86b7dfa88626028577c34dbeccf",
+      "kind": ".txt"
+    },
+    {
+      "name": "Architecture Gap Analysis.txt",
+      "bytes": 3892,
+      "sha256": "783b34eefa94e7b57f85bbf7cb9c6f99c3443bb6d39b0f9c877cd97a8bb7a06c",
+      "kind": ".txt"
+    },
+    {
+      "name": "GAIA News Vector.txt",
+      "bytes": 12706,
+      "sha256": "dc3af1ec4f96ee65aac67531d5bc4b4dcca4641f86311851694092cf83535896",
+      "kind": ".txt"
+    },
+    {
+      "name": "Golden_Army_DevOS_Cloudflare_v0.6.zip",
+      "bytes": 70473,
+      "sha256": "b924d9391feca61b539cbad3347175ba4a31abc1c2e0b51e38190913c9921145",
+      "kind": ".zip"
+    },
+    {
+      "name": "Create Integration Roadmap.txt",
+      "bytes": 2091,
+      "sha256": "eb908f8ad6a9e13e9407aa6e2b1edc4108550e16722e4ded9b7baa1af9a00ab4",
+      "kind": ".txt"
+    },
+    {
+      "name": "Nexus-Gaia-Dynamic-Evolving-Runtime.html",
+      "bytes": 2238246,
+      "sha256": "bbba0a9bb96fd15a7cb5c659d043e6afa485c22a5979e9191fcdc954cb8ebad4",
+      "kind": ".html"
+    },
+    {
+      "name": "omni_dimensional_convergence_engine (2).html",
+      "bytes": 36653,
+      "sha256": "8f6f32e30486f2d7b22cbce51ed0ce3a35f074106836771de5d9035b765579ee",
+      "kind": ".html"
+    },
+    {
+      "name": "ChatGPT Image Dec 20, 2025, 09_58_55 PM.png",
+      "bytes": 5120116,
+      "sha256": "40e942ea1964f86938ef5708121f17ddaf4493ec8bbff06ac2f7f7d6820aac06",
+      "kind": ".png"
+    },
+    {
+      "name": "Gaia-Accordion-Wallpaper.html",
+      "bytes": 158806,
+      "sha256": "65f08a1c7ecd95e6adbde7eecf8b5e3321e364abd15f22c8ea837629d24acdc3",
+      "kind": ".html"
+    }
+  ]
+}

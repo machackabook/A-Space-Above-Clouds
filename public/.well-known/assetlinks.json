@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.nexusstudio.forensic.twa",
+      "sha256_cert_fingerprints": [
+        "9F:86:D0:81:88:4C:7D:65:9A:2F:EA:A0:C5:5A:D0:15:A3:BF:4F:1B:2B:0B:82:2C:D1:5D:6C:15:B0:F0:0A:08",
+        "85:A4:C2:59:7E:11:D8:3B:87:64:18:2D:32:89:15:E3:6C:01:A2:35:88:B4:79:42:0E:C7:99:38:20:F8:71:05"
+      ]
+    }
+  }
+]

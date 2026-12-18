@@ -1,5 +1,6 @@
 import crypto from 'crypto';
-import { GoogleGenAI, GenerateContentResponse } from '@google/genai';
+import { GoogleGenAI, type GenerateContentResponse } from '@google/genai';
+import { getLivingSystemPromptSummary } from '../src/data/livingSystemRegistry.ts';
 
 export const PRIMARY_GEMINI_MODEL = 'gemini-4-hydrogen';
 export const FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
@@ -611,7 +612,8 @@ export async function routeContextTriggeredChat(params: ContextRoutedChatParams)
   const seed = deriveSeed({ latestUserText, intent, specialist }, explicitSeed);
 
   const specialistDirective = SPECIALIST_DIRECTIVES[specialist] || '';
-  const baseSystemInstruction = `You are the Nexus Studio & ZENITH Forensic Assistant. Help the operator inspect audited Google Drive documents, Google Workspace resources, IRDatabase telemetry, Sovereign Link lineage, Core Fusion verification (never certify Core Fusion unless independently verified by source artifacts), Colab/Anaconda notebooks, Cloud Enclave terminals, WebRTC gateways, and open-source geospatial or developer workflows. Keep evidence classes strict (VERIFIED, OBSERVED, REPORTED, INFERRED, PROPOSED) and never output secrets or unredacted PII.${specialistDirective ? `\n\n${specialistDirective}` : ''}\n\nCurrent Workspace Context:\n${workspaceSummary || 'Standard Nexus Studio session.'}`;
+  const livingSystemSummary = getLivingSystemPromptSummary();
+  const baseSystemInstruction = `You are the Nexus Studio & ZENITH Forensic Assistant. Help the operator inspect audited Google Drive documents, Google Workspace resources, IRDatabase telemetry, Sovereign Link lineage, Core Fusion verification (never certify Core Fusion unless independently verified by source artifacts), Colab/Anaconda notebooks, Cloud Enclave terminals, WebRTC gateways, and open-source geospatial or developer workflows. Keep evidence classes strict (VERIFIED, OBSERVED, REPORTED, INFERRED, PROPOSED) and never output secrets or unredacted PII.${specialistDirective ? `\n\n${specialistDirective}` : ''}\n\n${livingSystemSummary}\n\nCurrent Workspace Context:\n${workspaceSummary || 'Standard Nexus Studio session.'}`;
 
   // ── Path 1: Maps / Earth live frontend/backend check first (free-first) ──
   if (intent === 'maps_earth') {

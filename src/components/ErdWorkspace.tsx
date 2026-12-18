@@ -278,7 +278,7 @@ export const ErdWorkspace: React.FC<ErdWorkspaceProps> = ({
   };
 
   const canvasHeight = Math.max(
-    1260,
+    1640,
     ...tables.map((t) => t.y + getTableHeight(t) + 80)
   );
 
@@ -477,7 +477,7 @@ export const ErdWorkspace: React.FC<ErdWorkspaceProps> = ({
             className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1 bg-white/95 backdrop-blur-xs border border-slate-200 rounded-md px-2.5 py-1.5 text-xs shadow-xs"
           >
             <span className="text-slate-500 mr-1">Focus entity:</span>
-            {['nodes', 'devices', 'memory_segments', 'events', 'provenance_records'].map(
+            {['nodes', 'devices', 'memory_segments', 'commands', 'events', 'provenance_records'].map(
               (id) => (
                 <button
                   key={id}

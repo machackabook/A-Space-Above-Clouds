@@ -639,6 +639,10 @@ export function buildForensicJsonManifest(input: ForensicLineageExportInput): {
       relationships,
     },
     sovereignLinkMatrix: derived.sovereignLinkMatrix,
+    discoveredEndpoints: derived.discoveredEndpoints.map((ep) => ({
+      ...ep,
+      classification: ep.artifacts.length > 0 ? ('OBSERVED' as const) : ('UNVERIFIED' as const),
+    })),
     coreFusionGraph: {
       nodes: derived.coreFusionNodes,
       edges: derived.coreFusionEdges,

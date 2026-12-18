@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { User } from 'firebase/auth';
 import {
   AlertTriangle,
+  Archive,
   BookOpen,
   Box,
   CheckCircle2,
@@ -15,6 +16,7 @@ import {
   GitBranch,
   Globe,
   HardDrive,
+  KeyRound,
   Layers,
   LogOut,
   Menu,
@@ -62,8 +64,10 @@ import { NexusThreeArena } from './components/NexusThreeArena';
 import { NotebookCompilerView } from './components/NotebookCompilerView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PublisherView } from './components/PublisherView';
+import { RemembralClockBar } from './components/RemembralClockBar';
 import { SovereignLinkView } from './components/SovereignLinkView';
 import {
+  RightSidePanelTab,
   StagehandSidePanel,
   StagehandToolAction,
 } from './components/StagehandSidePanel';
@@ -75,6 +79,17 @@ import { UnifiedProfile3FAView } from './components/UnifiedProfile3FAView';
 import { AlwaysOnCompanionDock } from './components/AlwaysOnCompanionDock';
 import { MobileNavDrawer } from './components/MobileNavDrawer';
 import { PersistentTetheredDeviceDock } from './components/TetheredDeviceMirrorPanel';
+import { GeminiVoidInfinityMemoryMeshView } from './components/GeminiVoidInfinityMemoryMeshView';
+import { TailscaleNetgearRouterView } from './components/TailscaleNetgearRouterView';
+import { UrlDatabaseBrowserView } from './components/UrlDatabaseBrowserView';
+import { HttpsScreenShareEnclaveView } from './components/HttpsScreenShareEnclaveView';
+import { AzazelSequentialView } from './components/AzazelSequentialView';
+import { CrystallineAdmissionView } from './components/CrystallineAdmissionView';
+import { HtosSynthesisStudioView } from './components/HtosSynthesisStudioView';
+import {
+  Security2faCenterView,
+  SecurityStepUpModal,
+} from './components/Security2faCenterView';
 import {
   IRDATABASE_REFERENCE_RELATIONSHIPS,
   IRDATABASE_REFERENCE_TABLES,
@@ -164,6 +179,40 @@ import {
   saveUnifiedUserProfile,
   UnifiedUserProfileRecord,
 } from './utils/identityProfileFirestore';
+import {
+  createDefaultSecurity2faConfig,
+  loadSecurity2faConfig,
+  type Security2faConfigRecord,
+  type SecurityActionScope,
+} from './utils/security2faFirestore';
+import {
+  DEFAULT_GOOGLE_WORKSPACE_ENDPOINTS,
+  loadDriveAuditsFromFirestore,
+  loadGoogleEndpointsFromFirestore,
+  loadLocalGoogleAccountHints,
+  loadLocalGoogleEndpoints,
+  loadLocalScannedArtifacts,
+  loadLocalSerializedSessions,
+  loadLocalUrlDatabase,
+  loadRemembralCheckpointFromFirestore,
+  type PersistentGoogleAccountHint,
+  type PersistentGoogleEndpoint,
+  saveDriveAuditsToFirestore,
+  saveGoogleEndpointToFirestore,
+  saveLocalGoogleAccountHints,
+  saveLocalGoogleEndpoints,
+  saveLocalScannedArtifacts,
+  saveLocalSerializedSessions,
+  saveLocalUrlDatabase,
+  saveRemembralCheckpointToFirestore,
+} from './utils/drivePersistenceFirestore';
+import {
+  buildRemembralCheckpoint,
+  computeFnv1a32,
+  loadLocalRemembralCheckpoint,
+  type RemembralCheckpoint,
+  saveLocalRemembralCheckpoint,
+} from './utils/remembralClock';
 
 const ACCENT_NAV_ACTIVE_CLASS: Record<AppAccentTheme, string> = {
   slate: 'bg-slate-900 text-white',
@@ -211,6 +260,13 @@ const NAV_ITEMS: NavItem[] = [
     icon: Server,
   },
   {
+    id: 'screenshare-enclave',
+    label: 'HTTPS Screen & Files',
+    breadcrumb: 'HTTPS Bidirectional Screen Share & Dedicated Send/Receive Enclave',
+    group: 'studio',
+    icon: Monitor,
+  },
+  {
     id: 'enclave-drive',
     label: 'Enclave Drive & ADB',
     breadcrumb: 'Secure Network Drive, RBAC/DLP, USB/Wireless ADB & GemGem Secret Vault',
@@ -237,6 +293,27 @@ const NAV_ITEMS: NavItem[] = [
     breadcrumb: 'IRDatabase Schema ERD',
     group: 'studio',
     icon: Database,
+  },
+  {
+    id: 'memory-mesh',
+    label: 'Void Memory Mesh',
+    breadcrumb: 'Gemini Singularity Void Infinity Memory Mesh & HTTPDFS Virtual Mount',
+    group: 'studio',
+    icon: Network,
+  },
+  {
+    id: 'tailscale-router',
+    label: 'Tailscale Netgear VPN',
+    breadcrumb: 'Netgear R6080 OpenWrt Tailscale Mesh VPN Gateway & Subnet Router',
+    group: 'studio',
+    icon: Shield,
+  },
+  {
+    id: 'url-database',
+    label: 'URL Database & Ingestor',
+    breadcrumb: 'Live In-App URL Database and Browser Frame Ingestor',
+    group: 'studio',
+    icon: Globe,
   },
   {
     id: 'xjterm',
@@ -288,6 +365,13 @@ const NAV_ITEMS: NavItem[] = [
     icon: Box,
   },
   {
+    id: 'azazel-sequential',
+    label: 'AZAZEL::SEQUENTIAL',
+    breadcrumb: 'Discrete Projection, Continuous Holonomy, Proof Gates & Append-Only Receipt',
+    group: 'studio',
+    icon: GitBranch,
+  },
+  {
     id: 'memory-capsule',
     label: 'Memory Archive & QR',
     breadcrumb: 'Always-On BFCache / MHTML Archive & Em-Dash QR Time Capsule',
@@ -314,6 +398,27 @@ const NAV_ITEMS: NavItem[] = [
     breadcrumb: 'Unified Profile, Phone + Voice 3FA & Matching 7-Digit AI Companion',
     group: 'studio',
     icon: Fingerprint,
+  },
+  {
+    id: 'htos-synthesis',
+    label: 'HT-OS 0.2 Synthesis',
+    breadcrumb: 'Hamiltonian Test — HT-OS 0.2 Unified State, GAIA 3D, OMNI ULEB128 & Æ DualTrace 4P',
+    group: 'studio',
+    icon: Box,
+  },
+  {
+    id: 'crystalline-admission',
+    label: 'Crystalline & CRYPT',
+    breadcrumb: 'Crystalline v1 Admission Studio, ADAM Policy Gate & CRYPT Merkle Registry',
+    group: 'studio',
+    icon: Shield,
+  },
+  {
+    id: 'security-2fa',
+    label: 'Security & 2FA Guard',
+    breadcrumb: 'Security Guardrails, TOTP Authenticator & 2FA Verification Service',
+    group: 'studio',
+    icon: KeyRound,
   },
   {
     id: 'sovereign-link',
@@ -489,8 +594,48 @@ interface PendingDriveSave {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('gaiassoul');
+  const [initialShareInvite] = useState<{ roomId: string; inviteToken: string }>(() => {
+    if (typeof window === 'undefined') return { roomId: '', inviteToken: '' };
+    const params = new URLSearchParams(window.location.search);
+    return {
+      roomId: params.get('enclaveRoom') || '',
+      inviteToken: params.get('invite') || '',
+    };
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!initialShareInvite.roomId && !initialShareInvite.inviteToken) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('enclaveRoom');
+    url.searchParams.delete('invite');
+    window.history.replaceState({}, '', url.toString());
+  }, [initialShareInvite.roomId, initialShareInvite.inviteToken]);
+
+  const [initialRemembral] = useState<RemembralCheckpoint | null>(() =>
+    loadLocalRemembralCheckpoint()
+  );
+  const [lastRemembral, setLastRemembral] = useState<RemembralCheckpoint | null>(initialRemembral);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    if (initialShareInvite.roomId) return 'screenshare-enclave';
+    const candidate = initialRemembral?.activeTab as ActiveTab | undefined;
+    if (candidate && NAV_ITEMS.some((n) => n.id === candidate)) {
+      return candidate;
+    }
+    return 'gaiassoul';
+  });
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    return localStorage.getItem('nexus_dark_mode') === 'true';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('nexus_dark_mode', String(isDarkMode));
+    document.documentElement.classList.toggle('dark', isDarkMode);
+  }, [isDarkMode]);
+
   const [artifacts, setArtifacts] = useState<ScannedArtifact[]>([]);
+  const [artifactsHydrated, setArtifactsHydrated] = useState(false);
   const [isIntakeOpen, setIsIntakeOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -498,8 +643,13 @@ export default function App() {
   const [enclaveMirrorSignal, setEnclaveMirrorSignal] = useState(0);
   const [installHubOpen, setInstallHubOpen] = useState(false);
 
-  // Stagehand OffscreenCanvas Side Panel & Cross-Lab handoff state
-  const [stagehandOpen, setStagehandOpen] = useState(false);
+  // Stagehand + Hosted ZIP Compiler Right Side Panel & Cross-Lab handoff state
+  const [stagehandOpen, setStagehandOpen] = useState<boolean>(() =>
+    Boolean(initialRemembral?.rightPanelOpen)
+  );
+  const [rightPanelTab, setRightPanelTab] = useState<RightSidePanelTab>(
+    () => initialRemembral?.rightPanelTab || 'zip-studio'
+  );
   const [externalLabDoc, setExternalLabDoc] = useState<LabWorkspaceDoc | null>(null);
   const [externalNotebook, setExternalNotebook] = useState<CompiledNotebookDoc | null>(null);
   const [externalDecisionInput, setExternalDecisionInput] = useState<string | null>(null);
@@ -517,6 +667,30 @@ export default function App() {
     content: string;
     driveFileId?: string;
   } | null>(null);
+
+  // Persistent Google Connecting Endpoints & Non-Secret Account Hints (survives reload & close/open)
+  const [persistedAccountHints, setPersistedAccountHints] = useState<PersistentGoogleAccountHint[]>(
+    () => loadLocalGoogleAccountHints()
+  );
+  const [persistedEndpoints, setPersistedEndpoints] = useState<PersistentGoogleEndpoint[]>(() => {
+    const existing = loadLocalGoogleEndpoints();
+    if (existing.length > 0) return existing;
+    const now = new Date().toISOString();
+    return DEFAULT_GOOGLE_WORKSPACE_ENDPOINTS.map((def) => ({
+      id: def.id,
+      ownerId: 'local-operator',
+      endpointKind: 'google_workspace_service',
+      serviceName: def.serviceName,
+      endpointUrl: def.endpointUrl,
+      accountLabel: 'Google Workspace OAuth',
+      status: 'CACHED_REAUTH_NEEDED',
+      itemCount: 0,
+      scopes: [def.scope],
+      metadataSummary: def.summary,
+      remembralFnv32: computeFnv1a32(def.endpointUrl),
+      lastSyncedUtc: now,
+    }));
+  });
 
   // Client-side Google Workspace & Multi-Account auth state (tokens strictly in memory)
   const [needsAuth, setNeedsAuth] = useState(true);
@@ -559,6 +733,20 @@ export default function App() {
   const [isLoadingFusions, setIsLoadingFusions] = useState(false);
   const [threeFaAssuranceToken, setThreeFaAssuranceToken] = useState<string | null>(null);
 
+  // Security & 2FA Verification System state (clearance token strictly in React memory)
+  const [securityConfig, setSecurityConfig] = useState<Security2faConfigRecord | null>(null);
+  const [twoFaAssuranceToken, setTwoFaAssuranceToken] = useState<string | null>(null);
+  const [twoFaAssuranceExpiresAt, setTwoFaAssuranceExpiresAt] = useState<string | null>(null);
+  const [stepUpRequest, setStepUpRequest] = useState<{
+    scope: SecurityActionScope;
+    targetLabel: string;
+    onUnlocked: (freshToken?: string) => void;
+  } | null>(null);
+  const [incomingDatabaseUrl, setIncomingDatabaseUrl] = useState<{
+    url: string;
+    title?: string;
+  } | null>(null);
+
   useEffect(() => {
     const uid = authUser?.uid;
     const email = authUser?.email;
@@ -567,10 +755,24 @@ export default function App() {
       setCompanionMemories([]);
       setSavedEnclaveFusions([]);
       setThreeFaAssuranceToken(null);
+      setSecurityConfig(null);
+      setTwoFaAssuranceToken(null);
+      setTwoFaAssuranceExpiresAt(null);
       return;
     }
 
     let active = true;
+    loadSecurity2faConfig(uid)
+      .then((cfg) => {
+        if (!active) return;
+        setSecurityConfig(cfg || createDefaultSecurity2faConfig(uid, email));
+      })
+      .catch(() => {
+        if (active) {
+          setSecurityConfig(createDefaultSecurity2faConfig(uid, email));
+        }
+      });
+
     setIsLoadingIdentity(true);
     setIsLoadingFusions(true);
 
@@ -901,6 +1103,7 @@ export default function App() {
   const [chapters, setChapters] = useState<PublicationChapter[]>(INITIAL_CHAPTERS);
 
   const [serializedSessions, setSerializedSessions] = useState<SerializedAiSession[]>([]);
+  const [sessionsHydrated, setSessionsHydrated] = useState(false);
   const [extraLineageEntries, setExtraLineageEntries] = useState<LineageEntry[]>([]);
 
   // Explicit Google Drive Save Confirmation Modal state
@@ -913,12 +1116,107 @@ export default function App() {
   } | null>(null);
   const [driveSaveError, setDriveSaveError] = useState<string | null>(null);
 
+  // Hydrate persisted Drive deep-dive artifacts & serialized AI sessions on startup
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([
+      loadLocalScannedArtifacts().catch(() => [] as ScannedArtifact[]),
+      loadLocalSerializedSessions().catch(() => [] as SerializedAiSession[]),
+    ]).then(([savedArts, savedSessions]) => {
+      if (cancelled) return;
+      if (savedArts.length > 0) {
+        setArtifacts((prev) => {
+          const map = new Map<string, ScannedArtifact>();
+          for (const item of savedArts) map.set(`${item.path}:${item.sha256}`, item);
+          for (const item of prev) map.set(`${item.path}:${item.sha256}`, item);
+          return Array.from(map.values());
+        });
+      }
+      if (savedSessions.length > 0) {
+        setSerializedSessions((prev) => (prev.length > 0 ? prev : savedSessions));
+      }
+      setArtifactsHydrated(true);
+      setSessionsHydrated(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!artifactsHydrated) return;
+    void saveLocalScannedArtifacts(artifacts);
+  }, [artifacts, artifactsHydrated]);
+
+  useEffect(() => {
+    if (!sessionsHydrated) return;
+    void saveLocalSerializedSessions(serializedSessions);
+  }, [serializedSessions, sessionsHydrated]);
+
+  useEffect(() => {
+    saveLocalGoogleEndpoints(persistedEndpoints);
+  }, [persistedEndpoints]);
+
+  useEffect(() => {
+    saveLocalGoogleAccountHints(persistedAccountHints);
+  }, [persistedAccountHints]);
+
+  // Sync persisted Drive deep dives, Google endpoints & Remembral state from Firestore on sign-in
+  useEffect(() => {
+    const uid = authUser?.uid;
+    if (!uid) return;
+    let cancelled = false;
+    void Promise.all([
+      loadDriveAuditsFromFirestore(uid).catch(() => [] as ScannedArtifact[]),
+      loadGoogleEndpointsFromFirestore(uid).catch(() => [] as PersistentGoogleEndpoint[]),
+      loadRemembralCheckpointFromFirestore(uid).catch(() => null),
+    ]).then(([remoteAudits, remoteEndpoints, remoteRemembral]) => {
+      if (cancelled) return;
+      if (remoteAudits.length > 0) {
+        setArtifacts((prev) => {
+          const byKey = new Map<string, ScannedArtifact>();
+          for (const a of remoteAudits) byKey.set(`${a.path}:${a.sha256}`, a);
+          for (const a of prev) byKey.set(`${a.path}:${a.sha256}`, a);
+          return Array.from(byKey.values());
+        });
+      }
+      if (remoteEndpoints.length > 0) {
+        setPersistedEndpoints((prev) => {
+          const byId = new Map<string, PersistentGoogleEndpoint>();
+          for (const ep of prev) byId.set(ep.id, ep);
+          for (const ep of remoteEndpoints) byId.set(ep.id, ep);
+          return Array.from(byId.values());
+        });
+      }
+      if (remoteRemembral) {
+        setLastRemembral((prev) =>
+          !prev || remoteRemembral.isoUtc > prev.isoUtc ? remoteRemembral : prev
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser?.uid]);
+
   useEffect(() => {
     const unsubscribe = initAuth(
       (user, token) => {
         setAuthUser(user);
         setAccessToken(token);
         setNeedsAuth(false);
+        if (user?.email) {
+          setPersistedAccountHints((prev) => {
+            const nextHint: PersistentGoogleAccountHint = {
+              email: user.email!,
+              displayName: user.displayName || user.email!,
+              photoURL: user.photoURL || null,
+              uid: user.uid,
+              connectedAt: new Date().toISOString(),
+            };
+            return [nextHint, ...prev.filter((h) => h.email !== user.email)];
+          });
+        }
       },
       () => {
         setAuthUser(null);
@@ -929,6 +1227,18 @@ export default function App() {
         setAuthUser(user);
         setAccessToken(memToken);
         setNeedsAuth(!memToken);
+        if (user?.email) {
+          setPersistedAccountHints((prev) => {
+            const nextHint: PersistentGoogleAccountHint = {
+              email: user.email!,
+              displayName: user.displayName || user.email!,
+              photoURL: user.photoURL || null,
+              uid: user.uid,
+              connectedAt: new Date().toISOString(),
+            };
+            return [nextHint, ...prev.filter((h) => h.email !== user.email)];
+          });
+        }
       }
     );
     const unsubAccounts = subscribeLinkedAccounts((accounts, activeEmail) => {
@@ -942,12 +1252,63 @@ export default function App() {
         setAccessToken(active.accessToken);
         setNeedsAuth(false);
       }
+      if (accounts.length > 0) {
+        const nowIso = new Date().toISOString();
+        setPersistedAccountHints((prev) => {
+          const map = new Map<string, PersistentGoogleAccountHint>();
+          for (const h of prev) map.set(h.email.toLowerCase(), h);
+          for (const a of accounts) {
+            map.set(a.email.toLowerCase(), {
+              email: a.email,
+              displayName: a.displayName,
+              photoURL: a.photoURL,
+              uid: authUser?.uid || 'google-oauth',
+              connectedAt: nowIso,
+            });
+          }
+          return Array.from(map.values());
+        });
+        setPersistedEndpoints((prev) => {
+          const byId = new Map<string, PersistentGoogleEndpoint>();
+          for (const ep of prev) {
+            byId.set(
+              ep.id,
+              ep.endpointKind === 'google_workspace_service'
+                ? {
+                    ...ep,
+                    accountLabel: active?.email || ep.accountLabel,
+                    status: 'CONNECTED',
+                    lastSyncedUtc: nowIso,
+                  }
+                : ep
+            );
+          }
+          for (const acc of accounts) {
+            const epId = `gacct-${computeFnv1a32(acc.email.toLowerCase())}`;
+            byId.set(epId, {
+              id: epId,
+              ownerId: authUser?.uid || 'local-operator',
+              endpointKind: 'google_account_binding',
+              serviceName: `Google Account (${acc.displayName})`,
+              endpointUrl: 'https://www.googleapis.com/oauth2/v3/userinfo',
+              accountLabel: acc.email,
+              status: 'CONNECTED',
+              itemCount: 1,
+              scopes: ['drive.readonly', 'userinfo.email'],
+              metadataSummary: `Active Google Workspace binding for ${acc.email} (tokens stay strictly in memory).`,
+              remembralFnv32: computeFnv1a32(acc.email),
+              lastSyncedUtc: nowIso,
+            });
+          }
+          return Array.from(byId.values());
+        });
+      }
     });
     return () => {
       unsubscribe();
       unsubAccounts();
     };
-  }, []);
+  }, [authUser?.uid]);
 
   const handleAddGoogleAccount = async () => {
     setIsLoggingIn(true);
@@ -1032,6 +1393,7 @@ export default function App() {
   };
 
   const mergeScannedArtifacts = (incoming: ScannedArtifact[]) => {
+    let mergedList: ScannedArtifact[] = [];
     setArtifacts((prev) => {
       const byKey = new Map<string, ScannedArtifact>();
       for (const item of prev) {
@@ -1040,8 +1402,33 @@ export default function App() {
       for (const item of incoming) {
         byKey.set(`${item.path}:${item.sha256}`, item);
       }
-      return Array.from(byKey.values());
+      mergedList = Array.from(byKey.values());
+      return mergedList;
     });
+
+    const driveIncomingCount = incoming.filter((a) => a.sourceOrigin === 'google_drive').length;
+    if (driveIncomingCount > 0) {
+      const nowIso = new Date().toISOString();
+      setPersistedEndpoints((prev) =>
+        prev.map((ep) =>
+          ep.id === 'gws-drive-v3'
+            ? {
+                ...ep,
+                status: 'CONNECTED',
+                itemCount: ep.itemCount + driveIncomingCount,
+                lastSyncedUtc: nowIso,
+                remembralFnv32: computeFnv1a32(`${ep.endpointUrl}|${nowIso}`),
+              }
+            : ep
+        )
+      );
+    }
+
+    if (authUser?.uid && incoming.length > 0) {
+      void saveDriveAuditsToFirestore(authUser.uid, incoming).catch(() => {
+        // IndexedDB persistence already recorded locally
+      });
+    }
 
     // Auto-catalog any audited Drive or local media files into the Media Vault
     const incomingMedia: MediaAsset[] = [];
@@ -1214,11 +1601,137 @@ export default function App() {
     loadLocalPackageRegistry()
   );
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(
-    () => loadLocalPackageRegistry()[0]?.id ?? null
+    () => initialRemembral?.selectedPackageId || loadLocalPackageRegistry()[0]?.id || null
   );
   const [selectedPackageFiles, setSelectedPackageFiles] = useState<VirtualPackageFile[]>([]);
   const [isLoadingPackages, setIsLoadingPackages] = useState(false);
   const [pkgAutoLaunchToken, setPkgAutoLaunchToken] = useState(0);
+
+  // FNV-1a ISO .beat 30-second Remembral Checkpoint Engine (local + lifecycle + Firestore)
+  const buildAndPersistRemembral = useCallback(
+    (syncFirestore = false) => {
+      const cp = buildRemembralCheckpoint({
+        ownerId: authUser?.uid || 'local-operator',
+        activeTab,
+        rightPanelOpen: stagehandOpen,
+        rightPanelTab,
+        selectedPackageId,
+        auditedArtifactCount: artifacts.length,
+        driveArtifactCount: auditedDriveCount,
+        connectedEndpointCount: persistedEndpoints.length,
+        linkedAccountEmails: persistedAccountHints.map((h) => h.email),
+        lastDriveScanUtc:
+          artifacts.find((a) => a.sourceOrigin === 'google_drive')?.lastModifiedIso || null,
+      });
+      setLastRemembral(cp);
+      saveLocalRemembralCheckpoint(cp);
+      if (syncFirestore && authUser?.uid) {
+        void saveRemembralCheckpointToFirestore(authUser.uid, cp).catch(() => {});
+      }
+      return cp;
+    },
+    [
+      activeTab,
+      artifacts,
+      auditedDriveCount,
+      authUser?.uid,
+      persistedAccountHints,
+      persistedEndpoints.length,
+      rightPanelTab,
+      selectedPackageId,
+      stagehandOpen,
+    ]
+  );
+
+  // Automatically record Remembral on navigation, right-panel state, or artifacts changes + page close/hide
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      buildAndPersistRemembral(false);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [buildAndPersistRemembral]);
+
+  useEffect(() => {
+    const flushNow = () => {
+      buildAndPersistRemembral(false);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        buildAndPersistRemembral(true);
+      }
+    };
+    window.addEventListener('beforeunload', flushNow);
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('beforeunload', flushNow);
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [buildAndPersistRemembral]);
+
+  const handleRestoreLastRemembral = useCallback(() => {
+    if (!lastRemembral) return;
+    const validTab = NAV_ITEMS.find((i) => i.id === lastRemembral.activeTab)?.id;
+    if (validTab) setActiveTab(validTab);
+    setStagehandOpen(lastRemembral.rightPanelOpen);
+    setRightPanelTab(lastRemembral.rightPanelTab);
+    if (lastRemembral.selectedPackageId) {
+      setSelectedPackageId(lastRemembral.selectedPackageId);
+    }
+  }, [lastRemembral]);
+
+  const handleSyncZipEndpointsToStudio = useCallback(
+    (endpoints: string[], sourcePkgName: string) => {
+      const now = new Date().toISOString();
+      const targetUrls = endpoints.length > 0 ? endpoints : [`https://local.nexus.vfs/${sourcePkgName}`];
+      const existingUrlDb = loadLocalUrlDatabase() || [];
+      const nextUrlDb = [...existingUrlDb];
+      for (const u of targetUrls) {
+        if (!nextUrlDb.some((item) => item.url === u)) {
+          nextUrlDb.unshift({
+            id: `zip-ep-${computeFnv1a32(u).toLowerCase()}`,
+            url: u,
+            title: `${sourcePkgName} Endpoint`,
+            category: 'api_endpoint',
+            quadrant: 'Q1-NorthEast',
+            addedAt: now,
+            notes: `Auto-integrated from hosted ZIP package "${sourcePkgName}"`,
+          });
+        }
+      }
+      saveLocalUrlDatabase(nextUrlDb);
+
+      const newPersistentEps: PersistentGoogleEndpoint[] = targetUrls.map((u) => ({
+        id: `zip-${computeFnv1a32(u).toLowerCase()}`,
+        ownerId: authUser?.uid || 'local-operator',
+        endpointKind: 'custom_zip_endpoint',
+        serviceName: `${sourcePkgName} Endpoint`,
+        endpointUrl: u,
+        accountLabel: authUser?.email || 'ZIP Runtime',
+        status: 'ACTIVE',
+        itemCount: 1,
+        scopes: ['studio.zip.runtime'],
+        metadataSummary: `Integrated directly from right-side ZIP runner (${sourcePkgName}).`,
+        remembralFnv32: computeFnv1a32(u),
+        lastSyncedUtc: now,
+      }));
+
+      setPersistedEndpoints((prev) => {
+        const map = new Map<string, PersistentGoogleEndpoint>();
+        for (const ep of prev) map.set(ep.id, ep);
+        for (const ep of newPersistentEps) map.set(ep.id, ep);
+        return Array.from(map.values());
+      });
+
+      if (authUser?.uid) {
+        for (const ep of newPersistentEps.slice(0, 10)) {
+          void saveGoogleEndpointToFirestore(authUser.uid, ep).catch(() => {});
+        }
+      }
+    },
+    [authUser?.email, authUser?.uid]
+  );
 
   // Sync Firestore package manifests when signed in
   useEffect(() => {
@@ -1732,16 +2245,77 @@ export default function App() {
                               ? unifiedProfile
                                 ? `${unifiedProfile.factorsCompleted}/3`
                                 : null
-                              : null;
+                              : item.id === 'security-2fa'
+                                ? securityConfig?.totpEnabled
+                                  ? twoFaAssuranceToken &&
+                                    twoFaAssuranceExpiresAt &&
+                                    Date.parse(twoFaAssuranceExpiresAt) > Date.now()
+                                    ? '2FA ✓'
+                                    : '2FA'
+                                  : 'Setup'
+                                : null;
+
+    const hasValid2faSession = Boolean(
+      twoFaAssuranceToken &&
+        twoFaAssuranceExpiresAt &&
+        Date.parse(twoFaAssuranceExpiresAt) > Date.now()
+    );
+
+    const handleProtectedTabClick = (targetTab: ActiveTab) => {
+      if (securityConfig?.totpEnabled && !hasValid2faSession) {
+        if (
+          targetTab === 'enclave-drive' &&
+          (securityConfig.guardVaultAccess || securityConfig.guardAdbBridge)
+        ) {
+          setStepUpRequest({
+            scope: 'vault_access',
+            targetLabel: 'Enclave Drive, Secret Vault & ADB Bridge',
+            onUnlocked: () => {
+              setActiveTab(targetTab);
+              setMobileNavOpen(false);
+            },
+          });
+          return;
+        }
+        if (
+          targetTab === 'crystalline-admission' &&
+          securityConfig.guardCrystallineClearance
+        ) {
+          setStepUpRequest({
+            scope: 'crystalline_clearance',
+            targetLabel: 'Crystalline v1 Admission Studio & CRYPT Registry',
+            onUnlocked: () => {
+              setActiveTab(targetTab);
+              setMobileNavOpen(false);
+            },
+          });
+          return;
+        }
+        if (
+          securityConfig.guardSessionLock &&
+          targetTab !== 'security-2fa' &&
+          targetTab !== 'gaiassoul'
+        ) {
+          setStepUpRequest({
+            scope: 'app_unlock',
+            targetLabel: `Open ${item.label}`,
+            onUnlocked: () => {
+              setActiveTab(targetTab);
+              setMobileNavOpen(false);
+            },
+          });
+          return;
+        }
+      }
+      setActiveTab(targetTab);
+      setMobileNavOpen(false);
+    };
 
     return (
       <button
         key={item.id}
         type="button"
-        onClick={() => {
-          setActiveTab(item.id);
-          setMobileNavOpen(false);
-        }}
+        onClick={() => handleProtectedTabClick(item.id)}
         className={`w-full flex items-center justify-between gap-2 px-3 ${
           liveAppConfig.density === 'compact' ? 'py-1.5' : 'py-2'
         } text-xs font-medium rounded-md transition-colors cursor-pointer ${
@@ -1970,27 +2544,76 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setInstallHubOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setIsDarkMode((v) => !v)}
+              className="p-2 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 transition-colors cursor-pointer"
+              title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label="Toggle Dark Mode"
             >
-              <Download className="w-3.5 h-3.5 text-indigo-600" />
+              {isDarkMode ? <Sparkles className="w-3.5 h-3.5 text-amber-400" /> : <Monitor className="w-3.5 h-3.5 text-slate-700" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setInstallHubOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
               <span>Install &amp; Share</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setStagehandOpen((v) => !v)}
+              onClick={() => {
+                if (stagehandOpen && rightPanelTab === 'zip-studio') {
+                  setStagehandOpen(false);
+                } else {
+                  setRightPanelTab('zip-studio');
+                  setStagehandOpen(true);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                stagehandOpen && (rightPanelTab === 'zip-studio' || rightPanelTab === 'packages')
+                  ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                  : 'bg-white border border-slate-300 text-slate-800 hover:bg-slate-50'
+              }`}
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>ZIP Studio Dock ({installedPackages.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (stagehandOpen && (rightPanelTab === 'canvas' || rightPanelTab === 'sessions')) {
+                  setStagehandOpen(false);
+                } else {
+                  setRightPanelTab('canvas');
+                  setStagehandOpen(true);
+                }
+              }}
               className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                stagehandOpen
+                stagehandOpen && (rightPanelTab === 'canvas' || rightPanelTab === 'sessions')
                   ? 'bg-teal-700 text-white hover:bg-teal-800'
-                  : 'bg-slate-900 text-white hover:bg-slate-800'
+                  : 'bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 dark:hover:bg-slate-700'
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
-              <span>{stagehandOpen ? 'Hide Stagehand Canvas' : 'Stagehand Canvas'}</span>
+              <span>{stagehandOpen ? 'Hide Dock' : 'Stagehand Canvas'}</span>
             </button>
           </div>
         </header>
+
+        <RemembralClockBar
+          lastRemembral={lastRemembral}
+          stateSeed={`${activeTab}|${artifacts.length}|${installedPackages.length}|${persistedEndpoints.length}`}
+          onSaveCheckpointNow={() => {
+            buildAndPersistRemembral(true);
+          }}
+          onRestoreLastRemembral={handleRestoreLastRemembral}
+          onBeat30Rollover={() => {
+            buildAndPersistRemembral(false);
+          }}
+        />
 
         {scanError && (
           <div className="bg-rose-50 border-b border-rose-200 px-6 py-2.5 text-xs text-rose-800 flex items-center justify-between">
@@ -2107,6 +2730,8 @@ export default function App() {
                   accessToken={accessToken}
                   linkedAccounts={linkedAccounts}
                   activeAccountEmail={activeAccountEmail}
+                  persistedEndpoints={persistedEndpoints}
+                  persistedAccountHints={persistedAccountHints}
                   onAddGoogleAccount={handleAddGoogleAccount}
                   onSwitchAccount={handleSwitchGoogleAccount}
                   onRemoveAccount={handleRemoveGoogleAccount}
@@ -2195,6 +2820,7 @@ export default function App() {
                 authError={authError}
                 auditedDriveCount={auditedDriveCount}
                 observedTableCount={erdModel.observedTableCount}
+                persistedEndpoints={persistedEndpoints}
                 onSignIn={handleGoogleSignIn}
                 onReconnectDrive={handleReconnectDrive}
                 onSignOut={handleGoogleSignOut}
@@ -2280,6 +2906,10 @@ export default function App() {
                   const target = installedPackages.find((p) => p.id === packageId);
                   await handleDeleteUniversalPackage(packageId);
                   return `Uninstalled package "${target?.slug || packageId}".`;
+                }}
+                onOpenExternalInDatabase={(url, title) => {
+                  setIncomingDatabaseUrl({ url, title });
+                  setActiveTab('url-database');
                 }}
               />
             )}
@@ -2515,11 +3145,119 @@ export default function App() {
                 onExportBoth={handleExportBothLineage}
               />
             )}
+
+            {activeTab === 'memory-mesh' && (
+              <GeminiVoidInfinityMemoryMeshView />
+            )}
+
+            {activeTab === 'tailscale-router' && (
+              <TailscaleNetgearRouterView />
+            )}
+
+            {activeTab === 'url-database' && (
+              <UrlDatabaseBrowserView
+                incomingUrl={incomingDatabaseUrl}
+                onConsumeIncomingUrl={() => setIncomingDatabaseUrl(null)}
+                onUrlsChanged={(urls) => {
+                  const now = new Date().toISOString();
+                  setPersistedEndpoints((prev) => {
+                    const nonUrlEps = prev.filter((ep) => ep.endpointKind !== 'url_database_entry');
+                    const urlEps: PersistentGoogleEndpoint[] = urls.slice(0, 30).map((u) => ({
+                      id: u.id,
+                      ownerId: authUser?.uid || 'local-operator',
+                      endpointKind: 'url_database_entry',
+                      serviceName: u.title,
+                      endpointUrl: u.url,
+                      accountLabel: u.category,
+                      status: 'ACTIVE',
+                      itemCount: 1,
+                      scopes: [u.quadrant],
+                      metadataSummary: u.notes || u.url,
+                      remembralFnv32: computeFnv1a32(u.url),
+                      lastSyncedUtc: now,
+                    }));
+                    return [...nonUrlEps, ...urlEps];
+                  });
+                }}
+              />
+            )}
+
+            {activeTab === 'screenshare-enclave' && (
+              <GaiaErrorBoundary>
+                <HttpsScreenShareEnclaveView
+                  authUser={authUser}
+                  operatorName={authUser?.displayName || authUser?.email || 'Operator'}
+                  onSignIn={() => void handleGoogleSignIn()}
+                  initialRoomId={initialShareInvite.roomId}
+                  initialInviteToken={initialShareInvite.inviteToken}
+                  onSendFileToEvidence={(file) => {
+                    void handleFilesSelected([file]);
+                  }}
+                />
+              </GaiaErrorBoundary>
+            )}
+
+            {activeTab === 'azazel-sequential' && (
+              <GaiaErrorBoundary>
+                <AzazelSequentialView
+                  authUser={authUser}
+                  onSignIn={() => void handleGoogleSignIn()}
+                  onOpenInCodeLab={(title, content, mode) => {
+                    setExternalLabDoc({ title, mode, content });
+                    setActiveTab('doc-lab');
+                  }}
+                />
+              </GaiaErrorBoundary>
+            )}
+
+            {activeTab === 'htos-synthesis' && (
+              <GaiaErrorBoundary>
+                <HtosSynthesisStudioView
+                  firebaseUser={authUser}
+                  onRequestSignIn={() => void handleGoogleSignIn()}
+                />
+              </GaiaErrorBoundary>
+            )}
+
+            {activeTab === 'crystalline-admission' && (
+              <GaiaErrorBoundary>
+                <CrystallineAdmissionView
+                  firebaseUser={authUser}
+                  securityConfig={securityConfig}
+                  twoFaAssuranceToken={twoFaAssuranceToken}
+                  twoFaAssuranceExpiresAt={twoFaAssuranceExpiresAt}
+                  onRequestStepUp={(scope, targetLabel, onUnlocked) =>
+                    setStepUpRequest({ scope, targetLabel, onUnlocked })
+                  }
+                  onOpenSecurityCenter={() => setActiveTab('security-2fa')}
+                  onRequestSignIn={() => void handleGoogleSignIn()}
+                />
+              </GaiaErrorBoundary>
+            )}
+
+            {activeTab === 'security-2fa' && (
+              <GaiaErrorBoundary>
+                <Security2faCenterView
+                  firebaseUser={authUser}
+                  securityConfig={securityConfig}
+                  assuranceToken={twoFaAssuranceToken}
+                  assuranceExpiresAt={twoFaAssuranceExpiresAt}
+                  onSignIn={handleGoogleSignIn}
+                  onAssuranceChange={(token, expiresAt) => {
+                    setTwoFaAssuranceToken(token);
+                    setTwoFaAssuranceExpiresAt(expiresAt);
+                  }}
+                  onConfigSynced={(cfg) => setSecurityConfig(cfg)}
+                />
+              </GaiaErrorBoundary>
+            )}
           </main>
 
-          {/* Collapsible Stagehand OffscreenCanvas Control & External AI Session Serializer */}
+          {/* Collapsible Right-Side Dock: Hosted ZIP Compiler/Runner, Package Manager, Stagehand & AI Sessions */}
           <StagehandSidePanel
             isOpen={stagehandOpen}
+            activePanelTab={rightPanelTab}
+            onPanelTabChange={setRightPanelTab}
             workspaceSummary={workspaceSummary}
             serializedSessions={serializedSessions}
             onClose={() => setStagehandOpen(false)}
@@ -2527,6 +3265,29 @@ export default function App() {
             onAddSerializedSession={(session) =>
               setSerializedSessions((prev) => [session, ...prev])
             }
+            packages={installedPackages}
+            selectedPackageId={selectedPackageId}
+            selectedPackageFiles={selectedPackageFiles}
+            ownerId={authUser?.uid || 'local-operator'}
+            onSelectPackage={setSelectedPackageId}
+            onInstallPackage={handleInstallUniversalPackage}
+            onUpdatePackage={handleUpdateUniversalPackage}
+            onDeletePackage={handleDeleteUniversalPackage}
+            onAttachArtifactsToStudio={mergeScannedArtifacts}
+            onSyncEndpointsToStudio={handleSyncZipEndpointsToStudio}
+            onOpenInCodeLab={(title, content, mode) => {
+              setExternalLabDoc({ title, mode, content });
+              setActiveTab('doc-lab');
+            }}
+            onSendToXjterm={(name, files) => {
+              setXjProjectName(name);
+              setXjProjectFiles(files);
+              setActiveTab('xjterm');
+            }}
+            onSaveZipToDrive={(filename, blob) =>
+              requestDriveSave(filename, 'application/zip', blob)
+            }
+            onOpenFullPackageManager={() => setActiveTab('package-manager')}
           />
         </div>
       </div>
@@ -2657,6 +3418,21 @@ export default function App() {
         onOpenFullMirror={() => {
           setActiveTab('enclave-drive');
           setEnclaveMirrorSignal((n) => n + 1);
+        }}
+      />
+
+      <SecurityStepUpModal
+        open={Boolean(stepUpRequest)}
+        actionScope={stepUpRequest?.scope || 'app_unlock'}
+        targetLabel={stepUpRequest?.targetLabel || 'Nexus Studio'}
+        phone2faEnabled={Boolean(securityConfig?.phone2faEnabled)}
+        onClose={() => setStepUpRequest(null)}
+        onVerified={(token, expiresAt) => {
+          setTwoFaAssuranceToken(token);
+          setTwoFaAssuranceExpiresAt(expiresAt);
+          const pendingAction = stepUpRequest?.onUnlocked;
+          setStepUpRequest(null);
+          pendingAction?.(token);
         }}
       />
 

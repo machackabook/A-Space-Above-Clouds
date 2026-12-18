@@ -11,6 +11,7 @@ import {
   FileCode2,
   GitBranch,
   Github,
+  Globe,
   KeyRound,
   LogOut,
   Plus,
@@ -47,6 +48,7 @@ interface XjtermStudioViewProps {
   onPkgConfig?: (packageId: string, key: string, value: string) => Promise<string>;
   onPkgExport?: (packageId: string) => Promise<string>;
   onPkgRemove?: (packageId: string) => Promise<string>;
+  onOpenExternalInDatabase?: (url: string, title?: string) => void;
 }
 
 interface TerminalLine {
@@ -85,6 +87,7 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
   onPkgConfig,
   onPkgExport,
   onPkgRemove,
+  onOpenExternalInDatabase,
 }) => {
   const [engineMode, setEngineMode] = useState<'gemini' | 'ollama'>('gemini');
   const [ollamaUrl, setOllamaUrl] = useState('http://localhost:11434');
@@ -94,16 +97,35 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [isBusy, setIsBusy] = useState(false);
 
+  const [xdgPreview, setXdgPreview] = useState<{
+    requestedUrl: string;
+    finalUrl: string;
+    status: number;
+    statusText: string;
+    contentType: string;
+    xFrameOptions: string | null;
+    cspFrameAncestors: string | null;
+    iframeEmbeddable: boolean;
+    title: string;
+    description: string;
+    textExcerpt: string;
+    links: Array<{ label: string; href: string }>;
+    fetchedAt: string;
+  } | null>(null);
+  const [xdgViewMode, setXdgViewMode] = useState<'reader' | 'iframe'>('reader');
+  const [xdgAddressInput, setXdgAddressInput] = useState('https://github.com/shandar/memory-map');
+  const [xdgHistory, setXdgHistory] = useState<string[]>([]);
+
   const [lines, setLines] = useState<TerminalLine[]>([
     {
       id: 'init-1',
       kind: 'ok',
-      text: 'Nexus xjterm interactive synthesizer ready (Gemini 4 Hydrogen + optional local Ollama bridge).',
+      text: 'Nexus xjterm interactive shell ready (Gemini Synthesis + Terminal Runner + xdg-open Link Viewer).',
     },
     {
       id: 'init-2',
       kind: 'out',
-      text: 'Type "help" for commands, or enter any feature prompt (e.g. "synth enclave snapshot verifier CLI").',
+      text: 'Try "xdg-open https://github.com/shandar/memory-map", "git status", "ls", "node -v", or "help".',
     },
   ]);
 
@@ -616,12 +638,212 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
     setInputCmd('');
     appendLine('cmd', `nexus@xjterm:~$ ${raw}`);
 
+    const runXdgOpen = async (rawTarget: string) => {
+      const target = rawTarget.trim();
+      if (!target) {
+        appendLine('err', 'Usage: xdg-open <https://url | workspace-file>');
+        return;
+      }
+      const matchedFile = projectFiles.find(
+        (f) => f.path === target || f.path.endsWith(`/${target}`) || f.path.endsWith(target)
+      );
+      if (matchedFile && !/^https?:\/\//i.test(target) && !target.includes('.')) {
+        setSelectedFilePath(matchedFile.path);
+        appendLine('ok', `[xdg-open] Opened staged workspace file "${matchedFile.path}".`);
+        return;
+      }
+
+      setIsBusy(true);
+      appendLine('out', `[xdg-open] Resolving external URI: ${target}`);
+      try {
+        const resp = await fetch('/api/xjterm/xdg-open', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: target }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.error || 'xdg-open failed to inspect URL.');
+        }
+        setXdgPreview(data);
+        setXdgAddressInput(data.finalUrl || target);
+        setXdgViewMode(data.iframeEmbeddable ? 'iframe' : 'reader');
+        setXdgHistory((prev) => [data.finalUrl || target, ...prev.filter((u) => u !== (data.finalUrl || target))].slice(0, 12));
+        appendLine(
+          'ok',
+          `[xdg-open] Loaded ${data.finalUrl} (${data.status ? `HTTP ${data.status}` : 'Live Frame'} · ${data.iframeEmbeddable ? 'iframe embeddable' : 'X-Frame restricted — using Safe Reader + external tab'})`
+        );
+      } catch (err) {
+        appendLine('err', `[xdg-open] ${err instanceof Error ? err.message : 'Failed to open link.'}`);
+      } finally {
+        setIsBusy(false);
+      }
+    };
+
+    const runServerTerminal = async (commandLine: string) => {
+      setIsBusy(true);
+      try {
+        const apps = getApps();
+        const firebaseUser = apps.length > 0 ? getAuth(apps[0]).currentUser : null;
+        const idToken = firebaseUser ? await firebaseUser.getIdToken() : null;
+        if (!idToken) {
+          appendLine('err', '[term] Sign in with Google (top bar / sidebar) to run server terminal commands.');
+          return;
+        }
+        const resp = await fetch('/api/xjterm/exec', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ command: commandLine }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          appendLine('err', `[term] ${data.error || 'Command failed.'}`);
+          return;
+        }
+        if (data.stdout) appendLine('out', String(data.stdout));
+        if (data.stderr) appendLine('err', String(data.stderr));
+      } catch (err) {
+        appendLine('err', `[term] ${err instanceof Error ? err.message : 'Terminal execution error.'}`);
+      } finally {
+        setIsBusy(false);
+      }
+    };
+
     const lower = raw.toLowerCase();
     if (lower === 'help') {
       appendLine(
         'out',
-        'Commands: help | clear | ls | status | enclave | cat <path> | synth <prompt> | pkg list | pkg info <id> | pkg inspect <id> | pkg run <id> | pkg config <id> <key> <val> | pkg export <id> | pkg remove <id> | gh auth login | gh auth status | gh auth logout | gh repo list | seq2seq <text> | zenith [text] | git status | git push | export zip'
+        'Commands: help | clear | xdg-open <url|file> | open <url> | pwd | whoami | date | uname | node -v | npm -v | git status|log|branch | ls [dir] | cat <path> | touch <path> | write <path> <text> | rm <path> | grep <term> | curl -I <url> | echo <text> | synth <prompt> | pkg list|info|inspect|run|config|export|remove | gh auth login|status|logout | gh repo list | seq2seq <text> | zenith [text] | git push | export zip'
       );
+      return;
+    }
+    if (
+      lower === 'xdg-open' ||
+      lower.startsWith('xdg-open ') ||
+      lower.startsWith('open ') ||
+      lower.startsWith('browse ')
+    ) {
+      const arg = raw.replace(/^(xdg-open|open|browse)\s*/i, '').trim();
+      await runXdgOpen(arg);
+      return;
+    }
+    if (lower.startsWith('echo ')) {
+      appendLine('out', raw.slice(5));
+      return;
+    }
+    if (lower.startsWith('touch ')) {
+      const targetPath = raw.slice(6).trim();
+      if (!targetPath) {
+        appendLine('err', 'Usage: touch <relative/file.ext>');
+        return;
+      }
+      if (projectFiles.some((f) => f.path === targetPath)) {
+        appendLine('out', `Updated timestamp on staged file: ${targetPath}`);
+        return;
+      }
+      const nextFile: GeneratedProjectFile = {
+        path: targetPath,
+        language: targetPath.split('.').pop() || 'txt',
+        summary: 'Created via xjterm touch',
+        content: '',
+      };
+      onUpdateProject(projectName, [...projectFiles, nextFile]);
+      setSelectedFilePath(targetPath);
+      appendLine('ok', `Created staged workspace file: ${targetPath}`);
+      return;
+    }
+    if (lower.startsWith('write ')) {
+      const rest = raw.slice(6).trim();
+      const firstSpace = rest.indexOf(' ');
+      if (firstSpace <= 0) {
+        appendLine('err', 'Usage: write <filePath> <content>');
+        return;
+      }
+      const targetPath = rest.slice(0, firstSpace).trim();
+      const bodyText = rest.slice(firstSpace + 1);
+      const exists = projectFiles.some((f) => f.path === targetPath);
+      const updated = exists
+        ? projectFiles.map((f) => (f.path === targetPath ? { ...f, content: bodyText } : f))
+        : [
+            ...projectFiles,
+            {
+              path: targetPath,
+              language: targetPath.split('.').pop() || 'txt',
+              summary: 'Written via xjterm',
+              content: bodyText,
+            },
+          ];
+      onUpdateProject(projectName, updated);
+      setSelectedFilePath(targetPath);
+      appendLine('ok', `Wrote ${bodyText.length} chars to ${targetPath}`);
+      return;
+    }
+    if (lower.startsWith('rm ')) {
+      const targetPath = raw.slice(3).trim();
+      if (!projectFiles.some((f) => f.path === targetPath)) {
+        appendLine('err', `Staged file not found: ${targetPath}`);
+        return;
+      }
+      onUpdateProject(
+        projectName,
+        projectFiles.filter((f) => f.path !== targetPath)
+      );
+      appendLine('ok', `Removed staged file: ${targetPath}`);
+      return;
+    }
+    if (lower.startsWith('grep ')) {
+      const term = raw.slice(5).trim();
+      if (!term) {
+        appendLine('err', 'Usage: grep <search-term>');
+        return;
+      }
+      const hits: string[] = [];
+      for (const f of projectFiles) {
+        const linesArr = f.content.split('\n');
+        linesArr.forEach((ln, idx) => {
+          if (ln.toLowerCase().includes(term.toLowerCase())) {
+            hits.push(`${f.path}:${idx + 1}: ${ln.trim().slice(0, 120)}`);
+          }
+        });
+      }
+      if (hits.length === 0) {
+        appendLine('out', `No staged matches for "${term}".`);
+      } else {
+        hits.slice(0, 20).forEach((h) => appendLine('out', h));
+      }
+      return;
+    }
+    if (
+      lower === 'pwd' ||
+      lower === 'whoami' ||
+      lower === 'date' ||
+      lower === 'uname' ||
+      lower.startsWith('uname ') ||
+      lower === 'node -v' ||
+      lower === 'node --version' ||
+      lower === 'npm -v' ||
+      lower === 'npm --version' ||
+      lower === 'git log' ||
+      lower.startsWith('git log ') ||
+      lower === 'git branch' ||
+      lower === 'git --version' ||
+      lower.startsWith('ls ') ||
+      lower.startsWith('head ') ||
+      lower.startsWith('curl ')
+    ) {
+      await runServerTerminal(raw);
+      return;
+    }
+    if (lower === 'sh' || lower.startsWith('sh ')) {
+      const subCmd = raw.slice(3).trim();
+      if (!subCmd) {
+        appendLine('err', 'Usage: sh <command>');
+        return;
+      }
+      await runServerTerminal(subCmd);
       return;
     }
     if (lower === 'pkg' || lower.startsWith('pkg ')) {
@@ -807,7 +1029,8 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
     }
     if (lower === 'ls') {
       if (projectFiles.length === 0) {
-        appendLine('out', '(empty workspace — run "synth <idea>" to build project files)');
+        appendLine('out', '(no staged synth files — fetching workspace root directory via server terminal...)');
+        await runServerTerminal('ls .');
       } else {
         projectFiles.forEach((f) => appendLine('out', `  ${f.path}  [${f.language}]`));
       }
@@ -818,6 +1041,9 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
         'out',
         `Project: ${projectName} | Staged files: ${projectFiles.length} | Snippets: ${snippets.length} | Audited Drive docs: ${artifacts.length} | GitHub: ${ghUser ? `@${ghUser.login}` : 'disconnected'}`
       );
+      if (lower === 'git status') {
+        await runServerTerminal('git status');
+      }
       return;
     }
     if (lower === 'enclave') {
@@ -833,7 +1059,7 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
       const target = raw.slice(4).trim();
       const found = projectFiles.find((f) => f.path === target || f.path.endsWith(target));
       if (!found) {
-        appendLine('err', `File not found in xjterm workspace: ${target}`);
+        await runServerTerminal(raw);
       } else {
         setSelectedFilePath(found.path);
         appendLine('out', found.content.slice(0, 800));
@@ -1198,6 +1424,26 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
               <div ref={terminalEndRef} />
             </div>
 
+            <div className="px-3 py-2 border-t border-slate-800 bg-slate-900/90 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+              <span className="text-slate-400 mr-1">Quick cmds:</span>
+              {[
+                { label: 'xdg-open memory-map', cmd: 'xdg-open https://github.com/shandar/memory-map' },
+                { label: 'git status', cmd: 'git status' },
+                { label: 'ls .', cmd: 'ls .' },
+                { label: 'node -v', cmd: 'node -v' },
+                { label: 'pwd', cmd: 'pwd' },
+              ].map((q) => (
+                <button
+                  key={q.label}
+                  type="button"
+                  onClick={() => setInputCmd(q.cmd)}
+                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer whitespace-nowrap"
+                >
+                  {q.label}
+                </button>
+              ))}
+            </div>
+
             <form
               onSubmit={(e) => void handleCommandSubmit(e)}
               className="border-t border-slate-800 bg-slate-900/70 px-3 py-2.5 flex items-center gap-2"
@@ -1227,7 +1473,7 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
                     }
                   }
                 }}
-                placeholder='synth "enclave sync verifier with SHA-256 ledger" or type help'
+                placeholder='xdg-open https://example.com, git status, ls ., cat package.json, or synth "..."'
                 className="flex-1 bg-transparent font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
               />
               <button
@@ -1239,6 +1485,183 @@ export const XjtermStudioView: React.FC<XjtermStudioViewProps> = ({
                 <span>Run</span>
               </button>
             </form>
+          </div>
+
+          {/* Integrated xdg-open External Link Viewer */}
+          <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                <Globe className="w-3.5 h-3.5 text-teal-600" />
+                <span>xdg-open External Link Viewer</span>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!xdgAddressInput.trim()) return;
+                  setInputCmd(`xdg-open ${xdgAddressInput.trim()}`);
+                  void (async () => {
+                    appendLine('cmd', `nexus@xjterm:~$ xdg-open ${xdgAddressInput.trim()}`);
+                    setIsBusy(true);
+                    try {
+                      const resp = await fetch('/api/xjterm/xdg-open', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ url: xdgAddressInput.trim() }),
+                      });
+                      const data = await resp.json();
+                      if (!resp.ok) throw new Error(data.error || 'xdg-open failed.');
+                      setXdgPreview(data);
+                      setXdgAddressInput(data.finalUrl || xdgAddressInput.trim());
+                      setXdgViewMode(data.iframeEmbeddable ? 'iframe' : 'reader');
+                      setXdgHistory((prev) => [data.finalUrl, ...prev.filter((u) => u !== data.finalUrl)].slice(0, 12));
+                      appendLine('ok', `[xdg-open] Opened ${data.finalUrl}`);
+                    } catch (err) {
+                      appendLine('err', `[xdg-open] ${err instanceof Error ? err.message : 'Unable to open link'}`);
+                    } finally {
+                      setIsBusy(false);
+                    }
+                  })();
+                }}
+                className="flex flex-1 min-w-[240px] items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={xdgAddressInput}
+                  onChange={(e) => setXdgAddressInput(e.target.value)}
+                  placeholder="https://github.com/shandar/memory-map"
+                  className="flex-1 px-2.5 py-1 text-xs font-mono bg-white border border-slate-300 rounded text-slate-900"
+                />
+                <button
+                  type="submit"
+                  disabled={isBusy}
+                  className="px-2.5 py-1 text-xs font-medium bg-slate-900 text-white rounded hover:bg-slate-800 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                >
+                  xdg-open
+                </button>
+              </form>
+            </div>
+
+            {xdgPreview ? (
+              <div className="p-4 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900 truncate">{xdgPreview.title}</div>
+                    <div className="font-mono text-[11px] text-slate-500 truncate">
+                      {xdgPreview.finalUrl} · {xdgPreview.status ? `HTTP ${xdgPreview.status}` : 'Live URI'} ·{' '}
+                      {xdgPreview.iframeEmbeddable ? 'Frame allowed' : 'Frame restricted by host'}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setXdgViewMode('reader')}
+                      className={`px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer ${
+                        xdgViewMode === 'reader'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      Safe Reader
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setXdgViewMode('iframe')}
+                      className={`px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer ${
+                        xdgViewMode === 'iframe'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      Live Web Frame
+                    </button>
+                    {onOpenExternalInDatabase && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenExternalInDatabase(xdgPreview.finalUrl, xdgPreview.title)}
+                        className="px-2.5 py-1 rounded text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 cursor-pointer whitespace-nowrap"
+                      >
+                        Save to URL DB
+                      </button>
+                    )}
+                    <a
+                      href={xdgPreview.finalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-teal-600 text-white hover:bg-teal-700 whitespace-nowrap"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>Open Tab</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setXdgPreview(null)}
+                      className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label="Close xdg-open viewer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {xdgViewMode === 'iframe' ? (
+                  <div className="space-y-2">
+                    {!xdgPreview.iframeEmbeddable && (
+                      <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded text-[11px] text-amber-900">
+                        This domain sets {xdgPreview.xFrameOptions || 'CSP frame-ancestors'} to block raw iframe embedding. Switch to <strong>Safe Reader</strong> or click <strong>Open Tab</strong> if the frame renders blank.
+                      </div>
+                    )}
+                    <iframe
+                      src={xdgPreview.finalUrl}
+                      title={xdgPreview.title}
+                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                      className="w-full h-72 border border-slate-200 rounded bg-white"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {xdgPreview.description && (
+                      <p className="text-slate-600 leading-relaxed">{xdgPreview.description}</p>
+                    )}
+                    {xdgPreview.textExcerpt && (
+                      <pre className="p-3 bg-slate-950 text-slate-200 rounded font-mono text-[11px] max-h-56 overflow-y-auto whitespace-pre-wrap break-words">
+                        {xdgPreview.textExcerpt}
+                      </pre>
+                    )}
+                    {xdgPreview.links.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-semibold text-slate-700">
+                          Discovered Outbound Links (click to chain xdg-open):
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                          {xdgPreview.links.map((lnk) => (
+                            <button
+                              key={lnk.href}
+                              type="button"
+                              onClick={() => setXdgAddressInput(lnk.href)}
+                              className="px-2 py-1 text-[11px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-800 rounded border border-slate-200 truncate max-w-xs cursor-pointer"
+                              title={lnk.href}
+                            >
+                              {lnk.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="p-4 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Run <code className="font-mono text-slate-800">xdg-open https://...</code> in xjterm or enter any HTTPS URL above to inspect and browse external links cleanly.
+                </span>
+                {xdgHistory.length > 0 && (
+                  <span className="font-mono text-[11px] text-slate-400">
+                    Recent: {xdgHistory.length} link(s)
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Sparse Snippets & Features Tray */}

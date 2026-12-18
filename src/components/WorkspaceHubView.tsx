@@ -28,6 +28,10 @@ import {
   X,
 } from 'lucide-react';
 import { LinkedGoogleAccount } from '../utils/googleAuth';
+import {
+  PersistentGoogleAccountHint,
+  PersistentGoogleEndpoint,
+} from '../utils/drivePersistenceFirestore';
 import { aggregateMultiAccountDrives } from '../utils/multiAccountAggregator';
 import {
   appendGoogleSheetRow,
@@ -87,6 +91,8 @@ interface WorkspaceHubViewProps {
   accessToken: string | null;
   linkedAccounts: LinkedGoogleAccount[];
   activeAccountEmail: string | null;
+  persistedEndpoints?: PersistentGoogleEndpoint[];
+  persistedAccountHints?: PersistentGoogleAccountHint[];
   onAddGoogleAccount: () => Promise<void>;
   onSwitchAccount: (email: string) => void;
   onRemoveAccount: (email: string) => void;
@@ -138,6 +144,8 @@ export const WorkspaceHubView: React.FC<WorkspaceHubViewProps> = ({
   accessToken,
   linkedAccounts,
   activeAccountEmail,
+  persistedEndpoints = [],
+  persistedAccountHints = [],
   onAddGoogleAccount,
   onSwitchAccount,
   onRemoveAccount,
@@ -522,18 +530,31 @@ export const WorkspaceHubView: React.FC<WorkspaceHubViewProps> = ({
           </div>
         </div>
 
-        {/* Linked Accounts Strip */}
+        {/* Linked Accounts Strip (Live + Persisted Hints) */}
         <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
             Linked Accounts:
           </span>
           {linkedAccounts.length === 0 ? (
-            <button
-              onClick={() => void onReconnectAccount()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-800 rounded-lg hover:bg-amber-100"
-            >
-              Connect Google Workspace Account
-            </button>
+            <>
+              {persistedAccountHints.map((hint) => (
+                <button
+                  key={hint.email}
+                  onClick={() => void onReconnectAccount()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium bg-indigo-50/70 border border-indigo-200 text-indigo-900 rounded-lg hover:bg-indigo-100"
+                  title="Persisted account — click to refresh in-memory OAuth token"
+                >
+                  <span className="font-mono text-[11px]">{hint.email}</span>
+                  <span className="text-[10px] text-indigo-600">(Saved · Refresh)</span>
+                </button>
+              ))}
+              <button
+                onClick={() => void onReconnectAccount()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-800 rounded-lg hover:bg-amber-100"
+              >
+                {persistedAccountHints.length > 0 ? 'Refresh Workspace Access' : 'Connect Google Workspace Account'}
+              </button>
+            </>
           ) : (
             linkedAccounts.map((acc) => {
               const isActive = acc.email.toLowerCase() === activeAccount?.email.toLowerCase();
@@ -574,6 +595,45 @@ export const WorkspaceHubView: React.FC<WorkspaceHubViewProps> = ({
             })
           )}
         </div>
+
+        {/* Persistent Google Connecting Endpoints Bar */}
+        {persistedEndpoints.length > 0 && (
+          <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold uppercase tracking-wider text-slate-500">
+                Persistent Google Connecting Endpoints ({persistedEndpoints.length})
+              </span>
+              <span className="font-mono text-slate-400">
+                Synced to Local Storage &amp; Firestore
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {persistedEndpoints.slice(0, 9).map((ep) => (
+                <div
+                  key={ep.id}
+                  className="px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50/70 text-[11px] space-y-0.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900 truncate">{ep.serviceName}</span>
+                    <span
+                      className={`font-mono text-[10px] shrink-0 ${
+                        ep.status === 'CONNECTED' || ep.status === 'ACTIVE'
+                          ? 'text-emerald-700'
+                          : 'text-amber-700'
+                      }`}
+                    >
+                      {ep.status}
+                    </span>
+                  </div>
+                  <div className="font-mono text-[10px] text-slate-500 truncate">{ep.endpointUrl}</div>
+                  <div className="text-[10px] text-slate-400 font-mono truncate">
+                    {ep.accountLabel} · FNV:{ep.remembralFnv32}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Service Navigation Strip */}

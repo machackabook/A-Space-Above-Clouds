@@ -634,6 +634,31 @@ service cloud.firestore {
       allow delete: if isOwnerPath(userId) && isValidId(memoryId) && existing().ownerId == request.auth.uid;
     }
 
+    function isValidAzazelReceipt(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'sequenceIndex', 'decision', 'priorStateHash', 'candidateStateHash', 'resultingStateHash', 'revisionAfter', 'gatesPassed', 'gatesTotal', 'failedGateIds', 'artifactsDigest', 'prevReceiptHash', 'receiptHash', 'summary', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'sequenceIndex', 'decision', 'priorStateHash', 'candidateStateHash', 'resultingStateHash', 'revisionAfter', 'gatesPassed', 'gatesTotal', 'failedGateIds', 'artifactsDigest', 'prevReceiptHash', 'receiptHash', 'summary', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.sequenceIndex is int && data.sequenceIndex >= 1 && data.sequenceIndex <= 1000000 &&
+        data.decision is string && data.decision in ['COMMITTED', 'REJECTED'] &&
+        data.priorStateHash is string && data.priorStateHash.size() == 64 && data.priorStateHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.candidateStateHash is string && data.candidateStateHash.size() == 64 && data.candidateStateHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.resultingStateHash is string && data.resultingStateHash.size() == 64 && data.resultingStateHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.revisionAfter is int && data.revisionAfter >= 0 && data.revisionAfter <= 1000000 &&
+        data.gatesPassed is int && data.gatesPassed >= 0 && data.gatesPassed <= 20 &&
+        data.gatesTotal is int && data.gatesTotal >= 1 && data.gatesTotal <= 20 &&
+        isValidTagList(data, 'failedGateIds') &&
+        data.artifactsDigest is string && data.artifactsDigest.size() == 64 && data.artifactsDigest.matches('^[a-fA-F0-9]{64}$') &&
+        data.prevReceiptHash is string && data.prevReceiptHash.size() == 64 && data.prevReceiptHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.receiptHash is string && data.receiptHash.size() == 64 && data.receiptHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.clientTimestamp is string && data.clientTimestamp.size() >= 1 && data.clientTimestamp.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
     match /users/{userId}/enclave_fusions/{fusionId} {
       allow get: if isOwnerPath(userId) && isValidId(fusionId) && (resource == null || existing().ownerId == request.auth.uid);
       allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
@@ -651,6 +676,491 @@ service cloud.firestore {
           'title', 'slug', 'summary', 'sourcePackagesJson', 'unifiedHtml', 'walkthroughJson', 'conversationJson', 'revision', 'companionNumber', 'updatedAt'
         ]);
       allow delete: if isOwnerPath(userId) && isValidId(fusionId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/azazel_receipts/{receiptId} {
+      allow get: if isOwnerPath(userId) && isValidId(receiptId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(receiptId) &&
+        isValidAzazelReceipt(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    function isValidSecurity2faConfig(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'totpEnabled', 'totpIssuer', 'totpAccountLabel', 'totpFingerprint', 'backupCodesRemaining', 'phone2faEnabled', 'guardVaultAccess', 'guardAdbBridge', 'guardPolicyChanges', 'guardExports', 'guardSessionLock', 'sessionTtlMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'totpEnabled', 'totpIssuer', 'totpAccountLabel', 'totpFingerprint', 'totpEnrolledAt', 'backupCodesRemaining', 'backupCodesGeneratedAt', 'phone2faEnabled', 'guardVaultAccess', 'guardAdbBridge', 'guardPolicyChanges', 'guardExports', 'guardSessionLock', 'guardCrystallineClearance', 'guardKeyRotation', 'guardCryptAdmission', 'sessionTtlMinutes', 'lastVerifiedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.totpEnabled is bool &&
+        data.totpIssuer is string && data.totpIssuer.size() >= 1 && data.totpIssuer.size() <= 80 &&
+        data.totpAccountLabel is string && data.totpAccountLabel.size() >= 1 && data.totpAccountLabel.size() <= 140 &&
+        data.totpFingerprint is string && data.totpFingerprint.size() <= 64 &&
+        isValidOptionalString(data, 'totpEnrolledAt', 64) &&
+        data.backupCodesRemaining is int && data.backupCodesRemaining >= 0 && data.backupCodesRemaining <= 16 &&
+        isValidOptionalString(data, 'backupCodesGeneratedAt', 64) &&
+        data.phone2faEnabled is bool &&
+        data.guardVaultAccess is bool &&
+        data.guardAdbBridge is bool &&
+        data.guardPolicyChanges is bool &&
+        data.guardExports is bool &&
+        data.guardSessionLock is bool &&
+        (!('guardCrystallineClearance' in data) || data.guardCrystallineClearance is bool) &&
+        (!('guardKeyRotation' in data) || data.guardKeyRotation is bool) &&
+        (!('guardCryptAdmission' in data) || data.guardCryptAdmission is bool) &&
+        data.sessionTtlMinutes is int && data.sessionTtlMinutes >= 5 && data.sessionTtlMinutes <= 240 &&
+        isValidOptionalString(data, 'lastVerifiedAt', 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSecurityAuditEvent(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'eventType', 'method', 'outcome', 'actionScope', 'targetLabel', 'summary', 'receiptHash', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'eventType', 'method', 'outcome', 'actionScope', 'targetLabel', 'summary', 'receiptHash', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.eventType is string && data.eventType in [
+          'totp_setup', 'totp_activated', 'totp_disabled', 'challenge_issued',
+          'challenge_verified', 'challenge_failed', 'backup_used',
+          'backup_regenerated', 'policy_updated', 'session_locked', 'external_verify'
+        ] &&
+        data.method is string && data.method in ['totp', 'backup_code', 'phone_otp', 'system', 'token_introspect'] &&
+        data.outcome is string && data.outcome in ['SUCCESS', 'FAILED', 'LOCKED', 'INFO'] &&
+        data.actionScope is string && data.actionScope.size() >= 1 && data.actionScope.size() <= 80 &&
+        data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 140 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.receiptHash is string && data.receiptHash.size() == 64 && data.receiptHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.clientTimestamp is string && data.clientTimestamp.size() >= 1 && data.clientTimestamp.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBoundedStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+        listVal.size() <= maxItems &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    function isValidCrystallineDivision(val) {
+      return val is string && val in [
+        'crypt_sovereign', 'adam_authority', 'molten_diamond', 'sovereign_defense', 'public_intake'
+      ];
+    }
+
+    function isValidCrystallinePolicy(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'divisionId', 'minVersion', 'allowedCapabilities', 'requiredEvidenceTypes', 'revokedDigests', 'requireParentLineage', 'requireValidSignature', 'active', 'expiresAt', 'policyHash', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'divisionId', 'minVersion', 'allowedCapabilities', 'requiredEvidenceTypes', 'revokedDigests', 'requireParentLineage', 'requireValidSignature', 'active', 'expiresAt', 'policyHash', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidCrystallineDivision(data.divisionId) &&
+        data.minVersion is string && data.minVersion.size() >= 1 && data.minVersion.size() <= 32 &&
+        isValidBoundedStringList(data.allowedCapabilities, 20, 80) &&
+        isValidBoundedStringList(data.requiredEvidenceTypes, 12, 80) &&
+        isValidBoundedStringList(data.revokedDigests, 30, 64) &&
+        data.requireParentLineage is bool &&
+        data.requireValidSignature is bool &&
+        data.active is bool &&
+        data.expiresAt is string && data.expiresAt.size() >= 1 && data.expiresAt.size() <= 64 &&
+        data.policyHash is string && data.policyHash.size() == 64 && data.policyHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCrystallineTdocTransition(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'sequenceIndex', 'candidateId', 'candidateName', 'version', 'divisionId', 'fromState', 'toState', 'executionTicketId', 'parentTransitionId', 'adamDecisionHash', 'evidenceDigest', 'prevLedgerHash', 'recordHash', 'keyId', 'ed25519Signature', 'summary', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'sequenceIndex', 'candidateId', 'candidateName', 'version', 'divisionId', 'fromState', 'toState', 'executionTicketId', 'parentTransitionId', 'adamDecisionHash', 'evidenceDigest', 'prevLedgerHash', 'recordHash', 'keyId', 'ed25519Signature', 'summary', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.sequenceIndex is int && data.sequenceIndex >= 1 && data.sequenceIndex <= 1000000 &&
+        data.candidateId is string && data.candidateId.size() >= 1 && data.candidateId.size() <= 128 && data.candidateId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.candidateName is string && data.candidateName.size() >= 1 && data.candidateName.size() <= 160 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        isValidCrystallineDivision(data.divisionId) &&
+        data.fromState is string && data.fromState in ['NONE', 'CANDIDATE', 'INSPECTED', 'AUTHORIZED', 'MOLTEN_DIAMOND', 'CRYSTALLINE', 'CRYPT_ACCEPTED', 'DENIED', 'QUARANTINED'] &&
+        data.toState is string && data.toState in ['CANDIDATE', 'INSPECTED', 'AUTHORIZED', 'MOLTEN_DIAMOND', 'CRYSTALLINE', 'CRYPT_ACCEPTED', 'DENIED', 'QUARANTINED'] &&
+        data.executionTicketId is string && data.executionTicketId.size() >= 1 && data.executionTicketId.size() <= 128 &&
+        data.parentTransitionId is string && data.parentTransitionId.size() >= 1 && data.parentTransitionId.size() <= 128 &&
+        data.adamDecisionHash is string && data.adamDecisionHash.size() == 64 && data.adamDecisionHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.evidenceDigest is string && data.evidenceDigest.size() == 64 && data.evidenceDigest.matches('^[a-fA-F0-9]{64}$') &&
+        data.prevLedgerHash is string && data.prevLedgerHash.size() == 64 && data.prevLedgerHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.recordHash is string && data.recordHash.size() == 64 && data.recordHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.keyId is string && data.keyId.size() >= 1 && data.keyId.size() <= 80 &&
+        data.ed25519Signature is string && data.ed25519Signature.size() >= 16 && data.ed25519Signature.size() <= 256 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.clientTimestamp is string && data.clientTimestamp.size() >= 1 && data.clientTimestamp.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCrystallineCryptRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'candidateId', 'candidateName', 'version', 'sourceRef', 'divisionId', 'classification', 'pietasSealAuthorized', 'blake2b256', 'merkleLeafHash', 'merkleRoot', 'merkleProof', 'checkpointId', 'keyId', 'checkpointSignature', 'admittedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'candidateId', 'candidateName', 'version', 'sourceRef', 'divisionId', 'classification', 'pietasSealAuthorized', 'blake2b256', 'merkleLeafHash', 'merkleRoot', 'merkleProof', 'checkpointId', 'keyId', 'checkpointSignature', 'revocationReason', 'admittedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.candidateId is string && data.candidateId.size() >= 1 && data.candidateId.size() <= 128 && data.candidateId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.candidateName is string && data.candidateName.size() >= 1 && data.candidateName.size() <= 160 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.sourceRef is string && data.sourceRef.size() >= 1 && data.sourceRef.size() <= 240 &&
+        isValidCrystallineDivision(data.divisionId) &&
+        data.classification is string && data.classification in ['CRYSTALLINE', 'CRYPT_ACCEPTED', 'REVOKED'] &&
+        data.pietasSealAuthorized is bool &&
+        data.blake2b256 is string && data.blake2b256.size() == 64 && data.blake2b256.matches('^[a-fA-F0-9]{64}$') &&
+        data.merkleLeafHash is string && data.merkleLeafHash.size() == 64 && data.merkleLeafHash.matches('^[a-fA-F0-9]{64}$') &&
+        data.merkleRoot is string && data.merkleRoot.size() == 64 && data.merkleRoot.matches('^[a-fA-F0-9]{64}$') &&
+        isValidBoundedStringList(data.merkleProof, 24, 96) &&
+        data.checkpointId is string && data.checkpointId.size() >= 1 && data.checkpointId.size() <= 128 &&
+        data.keyId is string && data.keyId.size() >= 1 && data.keyId.size() <= 80 &&
+        data.checkpointSignature is string && data.checkpointSignature.size() >= 16 && data.checkpointSignature.size() <= 256 &&
+        isValidOptionalString(data, 'revocationReason', 300) &&
+        data.admittedAt is string && data.admittedAt.size() >= 1 && data.admittedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/security_2fa/{configId} {
+      allow get: if isOwnerPath(userId) && isValidId(configId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(configId) &&
+        isValidSecurity2faConfig(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(configId) &&
+        isValidSecurity2faConfig(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'totpEnabled', 'totpIssuer', 'totpAccountLabel', 'totpFingerprint', 'totpEnrolledAt',
+          'backupCodesRemaining', 'backupCodesGeneratedAt', 'phone2faEnabled',
+          'guardVaultAccess', 'guardAdbBridge', 'guardPolicyChanges', 'guardExports',
+          'guardSessionLock', 'guardCrystallineClearance', 'guardKeyRotation', 'guardCryptAdmission',
+          'sessionTtlMinutes', 'lastVerifiedAt', 'updatedAt'
+        ]);
+      allow delete: if isOwnerPath(userId) && isValidId(configId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/security_audit_logs/{eventId} {
+      allow get: if isOwnerPath(userId) && isValidId(eventId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(eventId) &&
+        isValidSecurityAuditEvent(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /users/{userId}/crystalline_policies/{policyId} {
+      allow get: if isOwnerPath(userId) && isValidId(policyId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(policyId) &&
+        isValidCrystallinePolicy(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(policyId) &&
+        isValidCrystallinePolicy(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'divisionId', 'minVersion', 'allowedCapabilities', 'requiredEvidenceTypes',
+          'revokedDigests', 'requireParentLineage', 'requireValidSignature', 'active',
+          'expiresAt', 'policyHash', 'updatedAt'
+        ]);
+      allow delete: if isOwnerPath(userId) && isValidId(policyId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/crystalline_tdoc_transitions/{transitionId} {
+      allow get: if isOwnerPath(userId) && isValidId(transitionId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(transitionId) &&
+        isValidCrystallineTdocTransition(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    function isValidHtosCanonicalCheckpoint(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'architecture', 'revision', 'parentRevision', 'cyclePhase', 'operatorName', 'inputStateDigest', 'outputStateDigest', 'contentIntegrityVerified', 'authenticityStatus', 'authorizationStatus', 'statePayloadJson', 'summary', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'architecture', 'revision', 'parentRevision', 'cyclePhase', 'operatorName', 'inputStateDigest', 'outputStateDigest', 'contentIntegrityVerified', 'authenticityStatus', 'authorizationStatus', 'statePayloadJson', 'summary', 'clientTimestamp', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.architecture is string && data.architecture.size() >= 1 && data.architecture.size() <= 32 &&
+        data.revision is int && data.revision >= 0 && data.revision <= 1000000 &&
+        data.parentRevision is int && data.parentRevision >= -1 && data.parentRevision <= 1000000 &&
+        data.cyclePhase is string && data.cyclePhase in ['OBSERVE', 'MODEL', 'GENERATE', 'SIMULATE', 'MEASURE', 'VERIFY', 'APPROVE', 'CHECKPOINT', 'LEARN'] &&
+        data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 120 &&
+        data.inputStateDigest is string && data.inputStateDigest.size() == 64 && data.inputStateDigest.matches('^[a-fA-F0-9]{64}$') &&
+        data.outputStateDigest is string && data.outputStateDigest.size() == 64 && data.outputStateDigest.matches('^[a-fA-F0-9]{64}$') &&
+        data.contentIntegrityVerified is bool &&
+        data.authenticityStatus is string && data.authenticityStatus in ['VERIFIED_OPERATOR', 'LOCAL_SESSION', 'UNVERIFIED'] &&
+        data.authorizationStatus is string && data.authorizationStatus in ['APPROVED', 'PENDING', 'DENIED'] &&
+        data.statePayloadJson is string && data.statePayloadJson.size() >= 2 && data.statePayloadJson.size() <= 64000 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.clientTimestamp is string && data.clientTimestamp.size() >= 1 && data.clientTimestamp.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidHtosEvolutionCandidate(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'candidateName', 'targetComponent', 'baseRevision', 'status', 'baselineScore', 'candidateScore', 'latencyDeltaMs', 'memoryDeltaKb', 'residualError', 'regressionPassed', 'verificationNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'candidateName', 'targetComponent', 'baseRevision', 'status', 'baselineScore', 'candidateScore', 'latencyDeltaMs', 'memoryDeltaKb', 'residualError', 'regressionPassed', 'verificationNote', 'checkpointId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.candidateName is string && data.candidateName.size() >= 1 && data.candidateName.size() <= 140 &&
+        data.targetComponent is string && data.targetComponent.size() >= 1 && data.targetComponent.size() <= 80 &&
+        data.baseRevision is int && data.baseRevision >= 0 && data.baseRevision <= 1000000 &&
+        data.status is string && data.status in ['EXPERIMENTAL_FAILED', 'EVALUATED', 'APPROVED', 'PROMOTED', 'ROLLED_BACK', 'BLOCKED_PROTECTED'] &&
+        data.baselineScore is number && data.baselineScore >= 0 && data.baselineScore <= 1000 &&
+        data.candidateScore is number && data.candidateScore >= 0 && data.candidateScore <= 1000 &&
+        data.latencyDeltaMs is number && data.latencyDeltaMs >= -100000 && data.latencyDeltaMs <= 100000 &&
+        data.memoryDeltaKb is number && data.memoryDeltaKb >= -1000000 && data.memoryDeltaKb <= 1000000 &&
+        data.residualError is number && data.residualError >= 0 && data.residualError <= 1000 &&
+        data.regressionPassed is bool &&
+        data.verificationNote is string && data.verificationNote.size() >= 1 && data.verificationNote.size() <= 500 &&
+        isValidOptionalString(data, 'checkpointId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/crystalline_crypt_registry/{recordId} {
+      allow get: if isOwnerPath(userId) && isValidId(recordId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(recordId) &&
+        isValidCrystallineCryptRecord(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(recordId) &&
+        isValidCrystallineCryptRecord(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        existing().classification != 'REVOKED' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'classification', 'merkleRoot', 'merkleProof', 'checkpointId', 'keyId',
+          'checkpointSignature', 'revocationReason', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/htos_checkpoints/{checkpointId} {
+      allow get: if isOwnerPath(userId) && isValidId(checkpointId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(checkpointId) &&
+        isValidHtosCanonicalCheckpoint(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /users/{userId}/htos_candidates/{candidateId} {
+      allow get: if isOwnerPath(userId) && isValidId(candidateId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(candidateId) &&
+        isValidHtosEvolutionCandidate(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(candidateId) &&
+        isValidHtosEvolutionCandidate(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'verificationNote', 'checkpointId', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    function isValidGaiaDriveAudit(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'driveFileId', 'path', 'name', 'extension', 'mimeType',
+          'sourceOrigin', 'sha256', 'byteSize', 'lastModifiedIso', 'evidenceClass',
+          'sensitivity', 'isEnclave', 'isHidden', 'isCritical', 'redactionCount',
+          'keywordHitCount', 'extractedTableNames', 'notes', 'remembralFnv32',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'driveFileId', 'path', 'name', 'extension', 'mimeType',
+          'sourceOrigin', 'sha256', 'byteSize', 'lastModifiedIso', 'evidenceClass',
+          'sensitivity', 'isEnclave', 'isHidden', 'isCritical', 'redactionCount',
+          'keywordHitCount', 'extractedTableNames', 'notes', 'remembralFnv32',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.driveFileId is string && data.driveFileId.size() >= 1 && data.driveFileId.size() <= 160 &&
+        data.path is string && data.path.size() >= 1 && data.path.size() <= 320 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.extension is string && data.extension.size() >= 1 && data.extension.size() <= 24 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+        data.sourceOrigin is string && data.sourceOrigin in ['local', 'google_drive'] &&
+        data.sha256 is string && data.sha256.size() >= 16 && data.sha256.size() <= 128 &&
+        data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 500000000 &&
+        data.lastModifiedIso is string && data.lastModifiedIso.size() >= 1 && data.lastModifiedIso.size() <= 64 &&
+        data.evidenceClass is string && data.evidenceClass in ['VERIFIED', 'OBSERVED', 'REPORTED', 'INFERRED', 'PROPOSED'] &&
+        data.sensitivity is string && data.sensitivity in ['PUBLIC', 'INTERNAL', 'SENSITIVE_REDACTED', 'RESTRICTED_SECRET_DETECTED'] &&
+        data.isEnclave is bool &&
+        data.isHidden is bool &&
+        data.isCritical is bool &&
+        data.redactionCount is int && data.redactionCount >= 0 && data.redactionCount <= 100000 &&
+        data.keywordHitCount is int && data.keywordHitCount >= 0 && data.keywordHitCount <= 100000 &&
+        isValidBoundedStringList(data.extractedTableNames, 16, 64) &&
+        data.notes is string && data.notes.size() <= 400 &&
+        data.remembralFnv32 is string && data.remembralFnv32.size() >= 4 && data.remembralFnv32.size() <= 16 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGoogleEndpointRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'endpointKind', 'serviceName', 'endpointUrl', 'accountLabel',
+          'status', 'itemCount', 'scopes', 'metadataSummary', 'remembralFnv32',
+          'lastSyncedUtc', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'endpointKind', 'serviceName', 'endpointUrl', 'accountLabel',
+          'status', 'itemCount', 'scopes', 'metadataSummary', 'remembralFnv32',
+          'lastSyncedUtc', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.endpointKind is string && data.endpointKind in [
+          'google_workspace_service', 'google_account_binding', 'google_drive_folder',
+          'google_aistudio_peer', 'url_database_entry', 'custom_zip_endpoint'
+        ] &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 140 &&
+        data.endpointUrl is string && data.endpointUrl.size() >= 1 && data.endpointUrl.size() <= 320 &&
+        data.accountLabel is string && data.accountLabel.size() >= 1 && data.accountLabel.size() <= 140 &&
+        data.status is string && data.status in ['CONNECTED', 'CACHED_REAUTH_NEEDED', 'DISCOVERED', 'ACTIVE'] &&
+        data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 1000000 &&
+        isValidBoundedStringList(data.scopes, 16, 120) &&
+        data.metadataSummary is string && data.metadataSummary.size() <= 400 &&
+        data.remembralFnv32 is string && data.remembralFnv32.size() >= 4 && data.remembralFnv32.size() <= 16 &&
+        data.lastSyncedUtc is string && data.lastSyncedUtc.size() >= 1 && data.lastSyncedUtc.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNexusRemembralState(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'activeTab', 'rightPanelOpen', 'rightPanelTab', 'selectedPackageId',
+          'auditedArtifactCount', 'driveArtifactCount', 'connectedEndpointCount',
+          'linkedAccountEmails', 'lastDriveScanUtc', 'isoUtc', 'swatchBeat',
+          'beat30Slot', 'epochPs', 'sessionElapsedPs', 'fnv1a32', 'fnv1a64',
+          'summary', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'activeTab', 'rightPanelOpen', 'rightPanelTab', 'selectedPackageId',
+          'auditedArtifactCount', 'driveArtifactCount', 'connectedEndpointCount',
+          'linkedAccountEmails', 'lastDriveScanUtc', 'isoUtc', 'swatchBeat',
+          'beat30Slot', 'epochPs', 'sessionElapsedPs', 'fnv1a32', 'fnv1a64',
+          'summary', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.activeTab is string && data.activeTab.size() >= 1 && data.activeTab.size() <= 64 &&
+        data.rightPanelOpen is bool &&
+        data.rightPanelTab is string && data.rightPanelTab in ['zip-studio', 'packages', 'canvas', 'sessions'] &&
+        data.selectedPackageId is string && data.selectedPackageId.size() <= 128 &&
+        data.auditedArtifactCount is int && data.auditedArtifactCount >= 0 && data.auditedArtifactCount <= 1000000 &&
+        data.driveArtifactCount is int && data.driveArtifactCount >= 0 && data.driveArtifactCount <= 1000000 &&
+        data.connectedEndpointCount is int && data.connectedEndpointCount >= 0 && data.connectedEndpointCount <= 10000 &&
+        isValidBoundedStringList(data.linkedAccountEmails, 12, 140) &&
+        data.lastDriveScanUtc is string && data.lastDriveScanUtc.size() <= 64 &&
+        data.isoUtc is string && data.isoUtc.size() >= 1 && data.isoUtc.size() <= 64 &&
+        data.swatchBeat is string && data.swatchBeat.size() >= 4 && data.swatchBeat.size() <= 16 &&
+        data.beat30Slot is int && data.beat30Slot >= 0 &&
+        data.epochPs is string && data.epochPs.size() >= 1 && data.epochPs.size() <= 48 &&
+        data.sessionElapsedPs is string && data.sessionElapsedPs.size() >= 1 && data.sessionElapsedPs.size() <= 48 &&
+        data.fnv1a32 is string && data.fnv1a32.size() >= 4 && data.fnv1a32.size() <= 16 &&
+        data.fnv1a64 is string && data.fnv1a64.size() >= 4 && data.fnv1a64.size() <= 32 &&
+        data.summary is string && data.summary.size() <= 320 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/gaia_drive_audits/{auditId} {
+      allow get: if isOwnerPath(userId) && isValidId(auditId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(auditId) &&
+        isValidGaiaDriveAudit(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(auditId) &&
+        isValidGaiaDriveAudit(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'path', 'name', 'sha256', 'byteSize', 'lastModifiedIso', 'evidenceClass',
+          'sensitivity', 'isEnclave', 'isHidden', 'isCritical', 'redactionCount',
+          'keywordHitCount', 'extractedTableNames', 'notes', 'remembralFnv32', 'updatedAt'
+        ]);
+      allow delete: if isOwnerPath(userId) && isValidId(auditId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/google_endpoints/{endpointId} {
+      allow get: if isOwnerPath(userId) && isValidId(endpointId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(endpointId) &&
+        isValidGoogleEndpointRecord(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(endpointId) &&
+        isValidGoogleEndpointRecord(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'serviceName', 'endpointUrl', 'accountLabel', 'status', 'itemCount',
+          'scopes', 'metadataSummary', 'remembralFnv32', 'lastSyncedUtc', 'updatedAt'
+        ]);
+      allow delete: if isOwnerPath(userId) && isValidId(endpointId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/nexus_remembral_state/{stateId} {
+      allow get: if isOwnerPath(userId) && isValidId(stateId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isOwnerPath(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwnerPath(userId) && isValidId(stateId) &&
+        isValidNexusRemembralState(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwnerPath(userId) && isValidId(stateId) &&
+        isValidNexusRemembralState(incoming(), userId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'activeTab', 'rightPanelOpen', 'rightPanelTab', 'selectedPackageId',
+          'auditedArtifactCount', 'driveArtifactCount', 'connectedEndpointCount',
+          'linkedAccountEmails', 'lastDriveScanUtc', 'isoUtc', 'swatchBeat',
+          'beat30Slot', 'epochPs', 'sessionElapsedPs', 'fnv1a32', 'fnv1a64',
+          'summary', 'updatedAt'
+        ]);
+      allow delete: if isOwnerPath(userId) && isValidId(stateId) && existing().ownerId == request.auth.uid;
     }
   }
 }

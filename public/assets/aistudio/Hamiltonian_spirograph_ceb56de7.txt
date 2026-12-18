@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spirographic Hamiltonian Recurrence & Codepoint Mirroring Engine</title>
+<style>
+  :root {
+    --bg-dark: #060913;
+    --panel-bg: rgba(13, 19, 36, 0.88);
+    --border-glow: rgba(6, 182, 212, 0.35);
+    --cyan: #06b6d4;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --violet: #8b5cf6;
+    --rose: #f43f5e;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: var(--bg-dark);
+    background-image: 
+      radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 45%),
+      radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.08) 0%, transparent 45%);
+    color: var(--text-main);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border-glow);
+    background: rgba(6, 9, 19, 0.9);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .brand h1 {
+    font-size: 1.05rem;
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+    text-transform: uppercase;
+  }
+
+  .brand p {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+  }
+
+  .status-pills {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    font-size: 0.7rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-glow);
+    background: rgba(6, 182, 212, 0.1);
+    color: var(--cyan);
+  }
+
+  .pill.emerald {
+    border-color: rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--emerald);
+  }
+
+  .pill.amber {
+    border-color: rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.1);
+    color: var(--amber);
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 375px 1fr;
+    gap: 1rem;
+    padding: 1rem;
+    flex: 1;
+  }
+
+  @media (max-width: 1024px) {
+    .main-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border-glow);
+    border-radius: 10px;
+    padding: 1rem;
+    backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .section-title {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+    padding-bottom: 0.4rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .eq-box {
+    background: rgba(2, 6, 23, 0.78);
+    border: 1px solid rgba(139, 92, 246, 0.35);
+    border-radius: 6px;
+    padding: 0.7rem;
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+
+  .eq-highlight { color: var(--amber); font-weight: bold; }
+  .eq-cyan { color: var(--cyan); }
+  .eq-violet { color: var(--violet); }
+  .eq-emerald { color: var(--emerald); }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .control-val {
+    color: var(--cyan);
+    font-weight: bold;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+
+  input[type="text"], select, textarea {
+    width: 100%;
+    background: rgba(2, 6, 23, 0.88);
+    border: 1px solid var(--border-glow);
+    color: var(--text-main);
+    padding: 0.45rem 0.6rem;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 0.75rem;
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 110px;
+    line-height: 1.35;
+    color: var(--emerald);
+  }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  button {
+    background: rgba(6, 182, 212, 0.15);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    padding: 0.5rem 0.7rem;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 0.73rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  button:hover {
+    background: rgba(6, 182, 212, 0.3);
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.35);
+  }
+
+  button.secondary {
+    border-color: var(--violet);
+    color: var(--violet);
+    background: rgba(139, 92, 246, 0.15);
+  }
+
+  button.secondary:hover {
+    background: rgba(139, 92, 246, 0.3);
+    box-shadow: 0 0 12px rgba(139, 92, 246, 0.35);
+  }
+
+  button.amber-btn {
+    border-color: var(--amber);
+    color: var(--amber);
+    background: rgba(245, 158, 11, 0.14);
+  }
+
+  button.amber-btn:hover {
+    background: rgba(245, 158, 11, 0.28);
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+  }
+
+  .canvas-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .viewport-container {
+    position: relative;
+    width: 100%;
+    height: 455px;
+    background: radial-gradient(circle at center, #0b132b 0%, #030610 100%);
+    border: 1px solid var(--border-glow);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .hud-overlay {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    pointer-events: none;
+    font-size: 0.71rem;
+  }
+
+  .hud-card {
+    background: rgba(6, 9, 19, 0.82);
+    border: 1px solid rgba(6, 182, 212, 0.32);
+    padding: 0.45rem 0.7rem;
+    border-radius: 6px;
+    backdrop-filter: blur(4px);
+  }
+
+  .hud-legend {
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    justify-content: center;
+    background: rgba(6, 9, 19, 0.84);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    padding: 0.4rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.71rem;
+    pointer-events: none;
+  }
+
+  .dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 5px;
+  }
+
+  .sub-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 1rem;
+  }
+
+  @media (max-width: 1200px) {
+    .sub-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    max-height: 270px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 6px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.71rem;
+    text-align: left;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    background: #0f172a;
+    color: var(--cyan);
+    padding: 0.48rem 0.6rem;
+    border-bottom: 1px solid var(--border-glow);
+    z-index: 2;
+  }
+
+  td {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    white-space: nowrap;
+  }
+
+  tr:hover td {
+    background: rgba(6, 182, 212, 0.08);
+  }
+
+  .digest-bar {
+    background: rgba(2, 6, 23, 0.9);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 6px;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.71rem;
+    word-break: break-all;
+    color: var(--emerald);
+  }
+
+  .copy-notice {
+    font-size: 0.68rem;
+    color: var(--amber);
+    min-height: 1rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Hamiltonian Outward Torsion &amp; Paired-Matrix Dataset Solver</h1>
+    <p>Outward Exponential Torsion &bull; Paired Symplectic Matrix M<sub>n</sub>(t) &bull; Algorithmic Digest &amp; Shape Synthesizer</p>
+  </div>
+  <div class="status-pills">
+    <span class="pill">ANCHOR: 137451154222</span>
+    <span class="pill amber" id="torsionPill">TORSION &tau;_n: ACTIVE</span>
+    <span class="pill emerald" id="bijectionBadge">BIJECTION: EXACT (0 DRIFT)</span>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- LEFT CONTROL & MATHEMATICAL FORMULATION PANEL -->
+  <aside class="panel">
+    <div class="section-title">
+      <span>1. Outward Torsion &amp; Matrix Equations</span>
+      <span>M<sub>n</sub>(t)</span>
+    </div>
+
+    <div class="eq-box">
+      <div><span class="eq-cyan">Initial Signer:</span> a<sub>0</sub> = S &nbsp;|&nbsp; <span class="eq-violet">Step:</span> a<sub>n</sub> = c&middot;a<sub>n-1</sub> + k</div>
+      <div><span class="eq-highlight">Closed Form:</span> a<sub>n</sub> = S&middot;c<sup>n</sup> + k(c<sup>n</sup> - 1)/(c - 1)</div>
+      <div><span class="eq-amber">Outward Exponential Torsion:</span> &Theta;<sub>n</sub>(t) = &omega;<sub>0</sub>&middot;&tau;<sup>n</sup>&middot;t + &phi;<sub>n</sub></div>
+      <div><span class="eq-emerald">Paired Matrix State:</span> M<sub>n</sub>(t) = [ R(&Theta;<sub>n</sub>)q<sub>n</sub> , R(-&Theta;<sub>n</sub>)p<sub>n</sub> ]</div>
+      <div style="margin-top:4px; color:var(--text-muted); font-size:0.70rem;">
+        Each outward radial shell <span class="eq-cyan">r<sub>n</sub></span> accelerates angular twist by <span class="eq-amber">&tau;<sup>n</sup></span>, generating shear torsion between paired forward (<span class="eq-cyan">q<sub>n</sub></span>) and inverse (<span class="eq-violet">p<sub>n</sub></span>) matrices to synthesize a complete deterministic dataset &amp; SHA-like structural digest.
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>2. Generator &amp; Scaled Time Controls</span>
+      <button id="presetAnchorBtn" style="padding:2px 6px; font-size:0.67rem;">137451154222 Seed</button>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Initial Seed S (a<sub>0</sub>)</span>
+        <span class="control-val" id="valS">137.45</span>
+      </div>
+      <input type="range" id="sliderS" min="10" max="300" step="0.05" value="137.45">
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Geometric Multiplier (c / r)</span>
+        <span class="control-val" id="valC">0.92</span>
+      </div>
+      <input type="range" id="sliderC" min="0.50" max="1.15" step="0.01" value="0.92">
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Arithmetic Step Offset (k)</span>
+        <span class="control-val" id="valK">15.42</span>
+      </div>
+      <input type="range" id="sliderK" min="-40" max="60" step="0.02" value="15.42">
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Exponential Torsion Base (&tau;<sup>n</sup>)</span>
+        <span class="control-val" id="valTau">1.14</span>
+      </div>
+      <input type="range" id="sliderTau" min="1.00" max="1.32" step="0.01" value="1.14">
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Scaled Time Variant (&Delta;t / &lambda;<sub>t</sub>)</span>
+        <span class="control-val" id="valTimeScale">1.00x</span>
+      </div>
+      <input type="range" id="sliderTimeScale" min="0.10" max="4.00" step="0.05" value="1.00">
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Outward Radial Stages (N shells)</span>
+        <span class="control-val" id="valN">20</span>
+      </div>
+      <input type="range" id="sliderN" min="6" max="40" step="1" value="20">
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Universal Codepoint Payload (UTF-8 / Symbolic)</span>
+      </div>
+      <input type="text" id="codepointInput" value="Ææ(a0=S)|137451154222|H(q,p)" maxlength="48">
+    </div>
+
+    <div class="btn-row">
+      <button id="toggleAnimBtn">Pause Motion</button>
+      <button class="secondary" id="mirrorPhaseBtn">Flip Duality Phase</button>
+    </div>
+
+    <div class="eq-box" id="anchorTelemetry" style="font-size:0.71rem;">
+      Loading paired matrix resonance...
+    </div>
+  </aside>
+
+  <!-- RIGHT SPIROGRAPHIC CANVAS, PAIRED MATRIX DATASET & DIGEST -->
+  <section class="canvas-workspace">
+    <div class="viewport-container" id="canvasBox">
+      <canvas id="spiroCanvas"></canvas>
+
+      <div class="hud-overlay">
+        <div class="hud-card">
+          <div><strong style="color:var(--cyan);">OUTWARD ORBIT q<sub>n</sub>(t):</strong> <span id="hudForward">a_0 = S</span></div>
+          <div><strong style="color:var(--violet);">MIRROR INVERSE p<sub>n</sub>(t):</strong> <span id="hudInverse">a_n^-1 &rarr; S</span></div>
+        </div>
+        <div class="hud-card" style="text-align:right;">
+          <div><strong style="color:var(--amber);">TORSION &Theta;<sub>N</sub> / det(M):</strong> <span id="hudEnergy">0.0000</span></div>
+          <div><strong style="color:var(--emerald);">SCALED TIME t':</strong> <span id="hudFixed">0.0000</span></div>
+        </div>
+      </div>
+
+      <div class="hud-legend">
+        <span><i class="dot" style="background:#06b6d4;"></i>Outward Exponential Torsion Orbit q<sub>n</sub>(t)</span>
+        <span><i class="dot" style="background:#8b5cf6;"></i>Paired Matrix Inverse Mirror p<sub>n</sub>(t)</span>
+        <span><i class="dot" style="background:#10b981;"></i>Algorithmic Shape Hull (Motion Polygon)</span>
+        <span><i class="dot" style="background:#f59e0b;"></i>Symplectic Torsion Chords &amp; Radial Shells</span>
+      </div>
+    </div>
+
+    <div class="sub-grid">
+      <!-- PAIRED MATRIX & RECURRENCE DATASET TABLE -->
+      <div class="panel" style="padding:0.75rem;">
+        <div class="section-title">
+          <span>3. Paired Matrix M<sub>n</sub>(t) &amp; Recurrence Time-Series Dataset</span>
+          <span id="ledgerSummary">20 Stages Verified</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Shell n</th>
+                <th>a<sub>n</sub></th>
+                <th>Torsion &Theta;<sub>n</sub>(t)</th>
+                <th>Paired Matrix [q<sub>x</sub>,q<sub>y</sub> | p<sub>x</sub>,p<sub>y</sub>]</th>
+                <th>det(M<sub>n</sub>)</th>
+                <th>Codepoint</th>
+                <th>Hex &harr; Mirror</th>
+                <th>Check</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CALLABLE ALGORITHMIC DATASET & VISUAL DIGEST INSPECTOR -->
+      <div class="panel" style="padding:0.75rem;">
+        <div class="section-title">
+          <span>4. Callable Dataset &amp; Visual Digest</span>
+          <div style="display:flex; gap:0.35rem;">
+            <button class="amber-btn" id="callDatasetBtn" style="padding:2px 6px; font-size:0.66rem;">Query Dataset API</button>
+            <button id="copyDatasetBtn" style="padding:2px 6px; font-size:0.66rem;">Copy JSON</button>
+          </div>
+        </div>
+        <div class="digest-bar" id="visualDigestBox">
+          VISUAL_DIGEST: computing...
+        </div>
+        <textarea id="datasetJsonBox" readonly spellcheck="false"></textarea>
+        <div class="copy-notice" id="copyNotice">Callable via window.HamiltonianTorsionEngine.getDataset()</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const ANCHOR_RELATION = 137451154222n;
+
+  const canvas = document.getElementById("spiroCanvas");
+  const ctx = canvas.getContext("2d");
+  const canvasBox = document.getElementById("canvasBox");
+
+  const sliderS = document.getElementById("sliderS");
+  const sliderC = document.getElementById("sliderC");
+  const sliderK = document.getElementById("sliderK");
+  const sliderTau = document.getElementById("sliderTau");
+  const sliderTimeScale = document.getElementById("sliderTimeScale");
+  const sliderN = document.getElementById("sliderN");
+  const codepointInput = document.getElementById("codepointInput");
+
+  const valS = document.getElementById("valS");
+  const valC = document.getElementById("valC");
+  const valK = document.getElementById("valK");
+  const valTau = document.getElementById("valTau");
+  const valTimeScale = document.getElementById("valTimeScale");
+  const valN = document.getElementById("valN");
+
+  const hudForward = document.getElementById("hudForward");
+  const hudInverse = document.getElementById("hudInverse");
+  const hudEnergy = document.getElementById("hudEnergy");
+  const hudFixed = document.getElementById("hudFixed");
+  const anchorTelemetry = document.getElementById("anchorTelemetry");
+  const ledgerBody = document.getElementById("ledgerBody");
+  const ledgerSummary = document.getElementById("ledgerSummary");
+  const bijectionBadge = document.getElementById("bijectionBadge");
+  const torsionPill = document.getElementById("torsionPill");
+  const visualDigestBox = document.getElementById("visualDigestBox");
+  const datasetJsonBox = document.getElementById("datasetJsonBox");
+  const copyNotice = document.getElementById("copyNotice");
+
+  let isAnimating = true;
+  let dualityFlip = false;
+  let scaledTime = 0;
+  let stageData = [];
+  let latestDatasetPayload = null;
+
+  // Involutive 8-bit mirror: mirrorByte(mirrorByte(b)) === b
+  function mirrorByte(b) {
+    let rev = 0;
+    for (let i = 0; i < 8; i++) {
+      rev = (rev << 1) | ((b >> i) & 1);
+    }
+    return rev & 0xFF;
+  }
+
+  // Deterministic 256-bit-style algorithmic digest synthesizer over the entire paired matrix state
+  function computeAlgorithmicDigest(records, params) {
+    const words = [
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+    ];
+    const anchorLo = Number(ANCHOR_RELATION & 0xFFFFFFFFn) >>> 0;
+    const anchorHi = Number((ANCHOR_RELATION >> 32n) & 0xFFFFFFFFn) >>> 0;
+    words[0] = (words[0] ^ anchorLo) >>> 0;
+    words[1] = (words[1] ^ anchorHi) >>> 0;
+
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i];
+      const qxBits = Math.round(r.qVec[0] * 100000) | 0;
+      const qyBits = Math.round(r.qVec[1] * 100000) | 0;
+      const pxBits = Math.round(r.pVec[0] * 100000) | 0;
+      const pyBits = Math.round(r.pVec[1] * 100000) | 0;
+      const mix = (qxBits ^ ((qyBits << 7) | (qyBits >>> 25)) ^ pxBits ^ ((pyBits << 13) | (pyBits >>> 19)) ^ r.cp) >>> 0;
+
+      const idx = i & 7;
+      const nextIdx = (i + 1) & 7;
+      words[idx] = (((words[idx] + mix + Math.round(r.torsionAngle * 10000)) >>> 0) ^ ((words[nextIdx] << 5) | (words[nextIdx] >>> 27))) >>> 0;
+      words[nextIdx] = ((words[nextIdx] * 1664525 + 1013904223) ^ words[idx]) >>> 0;
+    }
+
+    const tTag = Math.round(params.scaledTime * 1000) >>> 0;
+    words[7] = (words[7] ^ tTag) >>> 0;
+    return words.map(w => w.toString(16).padStart(8, "0")).join("");
+  }
+
+  // Bijective stage codepoint encoder/mirror coupled with outward torsion & anchor 137451154222
+  function transformCodepointBijective(cp, stageIdx, cVal, kVal, tauVal) {
+    const anchorSlice = Number((ANCHOR_RELATION >> BigInt((stageIdx * 3) % 24)) & 0xFFFFn);
+    const torsionSalt = Math.round(Math.pow(tauVal, Math.min(stageIdx, 16)) * 100) & 0xFFFF;
+    const dynamicKey = ((Math.round(Math.abs(cVal * 1000)) + Math.round(Math.abs(kVal * 100)) + anchorSlice + torsionSalt + stageIdx) & 0x1FFFFF);
+
+    const encoded = (cp ^ dynamicKey) & 0x1FFFFF;
+
+    const b0 = mirrorByte(encoded & 0xFF);
+    const b1 = mirrorByte((encoded >> 8) & 0xFF);
+    const b2 = mirrorByte((encoded >> 16) & 0xFF);
+    const mirroredWord = (b2 << 16) | (b1 << 8) | b0;
+
+    const invB0 = mirrorByte(mirroredWord & 0xFF);
+    const invB1 = mirrorByte((mirroredWord >> 8) & 0xFF);
+    const invB2 = mirrorByte((mirroredWord >> 16) & 0xFF);
+    const unmirrored = (invB2 << 16) | (invB1 << 8) | invB0;
+    const restoredCp = (unmirrored ^ dynamicKey) & 0x1FFFFF;
+
+    return {
+      encodedHex: "0x" + encoded.toString(16).toUpperCase().padStart(5, "0"),
+      mirroredHex: "0x" + mirroredWord.toString(16).toUpperCase().padStart(6, "0"),
+      restoredCp,
+      exactMatch: restoredCp === cp
+    };
+  }
+
+  // Core algorithmic solver generating the outward recurrence, exponential torsion, and paired matrix states
+  function evaluatePairedMatrixSystem(tNow) {
+    const S = parseFloat(sliderS.value);
+    const c = parseFloat(sliderC.value);
+    const k = parseFloat(sliderK.value);
+    const tau = parseFloat(sliderTau.value);
+    const timeScale = parseFloat(sliderTimeScale.value);
+    const N = parseInt(sliderN.value, 10);
+    const text = codepointInput.value || "Ææ(a0=S)";
+    const codepoints = Array.from(text).map(ch => ch.codePointAt(0));
+
+    valS.textContent = S.toFixed(2);
+    valC.textContent = c.toFixed(2);
+    valK.textContent = k.toFixed(2);
+    valTau.textContent = tau.toFixed(2);
+    valTimeScale.textContent = timeScale.toFixed(2) + "x";
+    valN.textContent = N;
+
+    const hasFixedPoint = Math.abs(1 - c) > 1e-6;
+    const aStar = hasFixedPoint ? k / (1 - c) : 0;
+    const dir = dualityFlip ? -1 : 1;
+
+    const records = [];
+    let aCurr = S;
+    let allExact = true;
+
+    for (let n = 0; n <= N; n++) {
+      // Closed-form verification: a_n = S*c^n + k*(c^n - 1)/(c - 1)
+      const closedFormAn = hasFixedPoint
+        ? S * Math.pow(c, n) + k * ((Math.pow(c, n) - 1) / (c - 1))
+        : S + n * k;
+
+      // Exact reverse step verification: a_{n-1} = (a_n - k) / c
+      const prevRecovered = n === 0 ? S : (aCurr - k) / c;
+
+      // Outward radial expansion envelope r_out(n) combining shell step & recurrence magnitude
+      const outwardShell = (n + 1) / (N + 1);
+      const normAn = Math.tanh(Math.abs(aCurr) / Math.max(25, Math.abs(S) * 1.35));
+      const radialR = 0.14 + 0.82 * (0.65 * outwardShell + 0.35 * normAn);
+
+      // Exponential rotational torsion: angular velocity grows exponentially as tau^n
+      const expFactor = Math.pow(tau, n);
+      const baseOmega = 0.28 + (Number(ANCHOR_RELATION % 97n) / 240);
+      const torsionAngle = dir * (baseOmega * expFactor * tNow + n * (Math.PI / 5));
+
+      // Paired 2x2 Symplectic Matrix M_n(t) = [ q_n(t) | p_n(t) ]
+      // Forward column q_n rotated by +torsionAngle
+      const qx = radialR * Math.cos(torsionAngle);
+      const qy = radialR * Math.sin(torsionAngle);
+
+      // Conjugate inverse column p_n rotated with torsional shear phase shift
+      const shearDelta = (n * 0.22) * (tau - 0.95) + Math.PI * 0.85;
+      const px = radialR * Math.cos(-torsionAngle + shearDelta);
+      const py = radialR * Math.sin(-torsionAngle + shearDelta);
+
+      // 2x2 Matrix Determinant det([q_n, p_n]) = qx*py - qy*px (measures instantaneous torsional area)
+      const detM = qx * py - qy * px;
+
+      const cp = codepoints[n % codepoints.length];
+      const charDisplay = String.fromCodePoint(cp);
+      const codec = transformCodepointBijective(cp, n, c, k, tau);
+      if (!codec.exactMatch) allExact = false;
+
+      records.push({
+        n,
+        a_n: aCurr,
+        closedFormAn,
+        prevRecovered,
+        radialR,
+        expFactor,
+        torsionAngle,
+        qVec: [qx, qy],
+        pVec: [px, py],
+        detM,
+        cp,
+        charDisplay,
+        encodedHex: codec.encodedHex,
+        mirroredHex: codec.mirroredHex,
+        restoredChar: String.fromCodePoint(codec.restoredCp),
+        exactMatch: codec.exactMatch
+      });
+
+      aCurr = c * aCurr + k;
+    }
+
+    const digest = computeAlgorithmicDigest(records, { S, c, k, tau, N, scaledTime: tNow });
+    stageData = records;
+
+    latestDatasetPayload = {
+      engine: "HamiltonianOutwardTorsionSolver",
+      anchorRelation: "137451154222",
+      parameters: { S, c, k, tau, timeScale, N, scaledTime: Number(tNow.toFixed(4)), dualityFlip },
+      visualDigest256: digest,
+      bijectionVerified: allExact,
+      matrixStages: records.map(r => ({
+        stage: r.n,
+        a_n: Number(r.a_n.toFixed(6)),
+        prev_recovered: Number(r.prevRecovered.toFixed(6)),
+        exp_torsion_factor: Number(r.expFactor.toFixed(6)),
+        torsion_rad: Number(r.torsionAngle.toFixed(6)),
+        paired_matrix_M: [
+          [Number(r.qVec[0].toFixed(5)), Number(r.pVec[0].toFixed(5))],
+          [Number(r.qVec[1].toFixed(5)), Number(r.pVec[1].toFixed(5))]
+        ],
+        det_M: Number(r.detM.toFixed(6)),
+        codepoint: `U+${r.cp.toString(16).toUpperCase().padStart(4, "0")}`,
+        encoded: r.encodedHex,
+        mirrored: r.mirroredHex
+      }))
+    };
+
+    // Update UI indicators
+    bijectionBadge.textContent = allExact ? "BIJECTION: EXACT (0 DRIFT)" : "BIJECTION: DRIFT DETECTED";
+    torsionPill.textContent = `MAX TORSION: ${Math.pow(tau, N).toFixed(2)}x`;
+    hudFixed.textContent = `${tNow.toFixed(3)}s (${timeScale.toFixed(2)}x)`;
+
+    const outer = records[records.length - 1];
+    if (outer) {
+      hudForward.textContent = `a_${outer.n}=${outer.a_n.toFixed(2)} | q=(${outer.qVec[0].toFixed(2)}, ${outer.qVec[1].toFixed(2)})`;
+      hudInverse.textContent = `p=(${outer.pVec[0].toFixed(2)}, ${outer.pVec[1].toFixed(2)}) | ${outer.mirroredHex}`;
+      hudEnergy.textContent = `${outer.torsionAngle.toFixed(2)} rad | det=${outer.detM.toFixed(3)}`;
+    }
+
+    visualDigestBox.textContent = `DIGEST[256]: ${digest}`;
+    anchorTelemetry.innerHTML = `
+      <div><span class="eq-cyan">Outward Torsion Law:</span> &omega;<sub>n</sub> = &omega;<sub>0</sub> &middot; ${tau.toFixed(2)}<sup>n</sup> (Max ${Math.pow(tau, N).toFixed(2)}x)</div>
+      <div><span class="eq-emerald">Closed Form Anchor:</span> a<sub>0</sub>=${S.toFixed(2)}, a*=${hasFixedPoint ? aStar.toFixed(2) : "∞"}</div>
+      <div><span class="eq-violet">Visual Digest Prefix:</span> ${digest.slice(0, 24)}...</div>
+    `;
+  }
+
+  function renderLedgerAndJson() {
+    ledgerSummary.textContent = `${stageData.length} Outward Shells`;
+    ledgerBody.innerHTML = stageData.map(r => `
+      <tr>
+        <td><strong>n=${r.n}</strong></td>
+        <td style="color:var(--cyan);">${r.a_n.toFixed(3)}</td>
+        <td style="color:var(--amber);">${r.torsionAngle.toFixed(3)} rad</td>
+        <td>[<code>${r.qVec[0].toFixed(2)},${r.qVec[1].toFixed(2)}</code> | <code>${r.pVec[0].toFixed(2)},${r.pVec[1].toFixed(2)}</code>]</td>
+        <td style="color:var(--emerald);">${r.detM.toFixed(4)}</td>
+        <td><code>U+${r.cp.toString(16).toUpperCase().padStart(4, "0")}</code> (${escapeHtml(r.charDisplay)})</td>
+        <td><span style="color:var(--cyan);">${r.encodedHex}</span> &harr; <span style="color:var(--violet);">${r.mirroredHex}</span></td>
+        <td style="color:${r.exactMatch ? "var(--emerald)" : "var(--rose)"};">${r.exactMatch ? "✓" : "✗"}</td>
+      </tr>
+    `).join("");
+
+    if (latestDatasetPayload) {
+      datasetJsonBox.value = JSON.stringify(latestDatasetPayload, null, 2);
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+
+  function resizeCanvas() {
+    const rect = canvasBox.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawOutwardTorsionCanvas() {
+    const width = canvasBox.clientWidth;
+    const height = canvasBox.clientHeight;
+    const cx = width / 2;
+    const cy = height / 2;
+    const maxRadius = Math.min(width, height) * 0.43;
+
+    ctx.clearRect(0, 0, width, height);
+
+    if (!stageData.length) return;
+
+    // 1. Concentric Outward Radial Shell Rings (representing each outward recurrence step n)
+    stageData.forEach((d, idx) => {
+      const rPx = d.radialR * maxRadius;
+      ctx.beginPath();
+      ctx.strokeStyle = idx % 4 === 0 ? "rgba(6, 182, 212, 0.14)" : "rgba(148, 163, 184, 0.05)";
+      ctx.lineWidth = idx === 0 ? 1.5 : 1;
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // 2. Continuous Torsional Spirograph Ribbon across paired matrices q(s) & p(s)
+    const tau = parseFloat(sliderTau.value);
+    const N = stageData.length - 1;
+    const dir = dualityFlip ? -1 : 1;
+    const baseOmega = 0.28 + (Number(ANCHOR_RELATION % 97n) / 240);
+
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(6, 182, 212, 0.26)";
+    ctx.lineWidth = 1.35;
+    const curveSamples = 520;
+    for (let i = 0; i <= curveSamples; i++) {
+      const s = (i / curveSamples) * N;
+      const nFloor = Math.floor(s);
+      const frac = s - nFloor;
+      const d0 = stageData[nFloor];
+      const d1 = stageData[Math.min(N, nFloor + 1)];
+      const interpR = (d0.radialR + (d1.radialR - d0.radialR) * frac) * maxRadius;
+
+      const contTheta = dir * (baseOmega * Math.pow(tau, s) * scaledTime + s * (Math.PI / 5));
+      const subEpicycle = Math.sin(s * Math.PI * 2 + scaledTime) * (maxRadius * 0.032);
+
+      const x = cx + (interpR + subEpicycle) * Math.cos(contTheta);
+      const y = cy + (interpR + subEpicycle) * Math.sin(contTheta);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Map paired matrix vectors to screen coordinates
+    const qScreenPts = stageData.map(d => ({
+      x: cx + d.qVec[0] * maxRadius,
+      y: cy + d.qVec[1] * maxRadius,
+      d
+    }));
+    const pScreenPts = stageData.map(d => ({
+      x: cx + d.pVec[0] * maxRadius,
+      y: cy + d.pVec[1] * maxRadius,
+      d
+    }));
+
+    // 3. Algorithmic Visual Shape Hull (connecting outer torsional matrix vertices into a dynamic geometric prism)
+    if (qScreenPts.length >= 3) {
+      ctx.save();
+      ctx.beginPath();
+      qScreenPts.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      for (let idx = pScreenPts.length - 1; idx >= 0; idx--) {
+        ctx.lineTo(pScreenPts[idx].x, pScreenPts[idx].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(16, 185, 129, 0.06)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.42)";
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Symplectic Torsion Chords connecting paired columns q_n(t) <-> p_n(t)
+    qScreenPts.forEach((qPt, idx) => {
+      const pPt = pScreenPts[idx];
+      ctx.beginPath();
+      ctx.strokeStyle = idx % 2 === 0 ? "rgba(245, 158, 11, 0.30)" : "rgba(139, 92, 246, 0.16)";
+      ctx.lineWidth = idx === qScreenPts.length - 1 ? 1.8 : 1;
+      ctx.moveTo(qPt.x, qPt.y);
+      ctx.lineTo(pPt.x, pPt.y);
+      ctx.stroke();
+    });
+
+    // 5. Forward Outward Spiral (Cyan) & Paired Inverse Spiral (Violet)
+    drawPolyline(qScreenPts, "#06b6d4", 2.1);
+    drawPolyline(pScreenPts, "#8b5cf6", 1.85);
+
+    // 6. Render Shell Vertices & Outward Labels
+    qScreenPts.forEach((qPt, idx) => {
+      const pPt = pScreenPts[idx];
+
+      ctx.fillStyle = "#06b6d4";
+      ctx.beginPath();
+      ctx.arc(qPt.x, qPt.y, idx === 0 || idx === qScreenPts.length - 1 ? 5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#8b5cf6";
+      ctx.beginPath();
+      ctx.arc(pPt.x, pPt.y, idx === 0 || idx === pScreenPts.length - 1 ? 5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (idx === 0 || idx === qScreenPts.length - 1) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.font = "11px monospace";
+        const label = idx === 0
+          ? `a0=S (${qPt.d.a_n.toFixed(1)})`
+          : `Shell ${idx}: a_${idx}=${qPt.d.a_n.toFixed(1)} [τ^${idx}=${qPt.d.expFactor.toFixed(1)}x]`;
+        ctx.fillText(label, qPt.x + 8, qPt.y - 6);
+      }
+    });
+  }
+
+  function drawPolyline(points, strokeStyle, lineWidth) {
+    if (points.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  let frameCounter = 0;
+  function animate() {
+    const timeScale = parseFloat(sliderTimeScale.value);
+    if (isAnimating) {
+      scaledTime += 0.012 * timeScale;
+    }
+    evaluatePairedMatrixSystem(scaledTime);
+    drawOutwardTorsionCanvas();
+
+    // Throttle DOM table/JSON updates to every 12 frames for smooth 60fps rendering
+    if (frameCounter % 12 === 0) {
+      renderLedgerAndJson();
+    }
+    frameCounter++;
+    requestAnimationFrame(animate);
+  }
+
+  // Expose structured algorithmic API globally for programmatic calls
+  window.HamiltonianTorsionEngine = {
+    getDataset: () => latestDatasetPayload,
+    getDigest: () => latestDatasetPayload ? latestDatasetPayload.visualDigest256 : null,
+    stepForward: (dt = 0.25) => {
+      scaledTime += dt;
+      evaluatePairedMatrixSystem(scaledTime);
+      drawOutwardTorsionCanvas();
+      renderLedgerAndJson();
+      return latestDatasetPayload;
+    },
+    invertStep: (a_n, c, k) => (a_n - k) / c
+  };
+
+  // Interactive Controls
+  [sliderS, sliderC, sliderK, sliderTau, sliderTimeScale, sliderN].forEach(el => {
+    el.addEventListener("input", () => {
+      evaluatePairedMatrixSystem(scaledTime);
+      renderLedgerAndJson();
+    });
+  });
+
+  codepointInput.addEventListener("input", () => {
+    evaluatePairedMatrixSystem(scaledTime);
+    renderLedgerAndJson();
+  });
+
+  document.getElementById("toggleAnimBtn").addEventListener("click", (e) => {
+    isAnimating = !isAnimating;
+    e.target.textContent = isAnimating ? "Pause Motion" : "Resume Motion";
+  });
+
+  document.getElementById("mirrorPhaseBtn").addEventListener("click", () => {
+    dualityFlip = !dualityFlip;
+    evaluatePairedMatrixSystem(scaledTime);
+    renderLedgerAndJson();
+  });
+
+  document.getElementById("presetAnchorBtn").addEventListener("click", () => {
+    sliderS.value = "137.45";
+    sliderC.value = "0.92";
+    sliderK.value = "15.42";
+    sliderTau.value = "1.14";
+    sliderTimeScale.value = "1.00";
+    sliderN.value = "20";
+    evaluatePairedMatrixSystem(scaledTime);
+    renderLedgerAndJson();
+  });
+
+  document.getElementById("callDatasetBtn").addEventListener("click", () => {
+    const data = window.HamiltonianTorsionEngine.stepForward(0.35);
+    copyNotice.textContent = `API Called: ${data.matrixStages.length} paired matrix stages | Digest: ${data.visualDigest256.slice(0, 16)}...`;
+  });
+
+  document.getElementById("copyDatasetBtn").addEventListener("click", () => {
+    datasetJsonBox.select();
+    document.execCommand("copy");
+    copyNotice.textContent = "Copied complete paired-matrix JSON dataset & visual digest to clipboard.";
+  });
+
+  window.addEventListener("resize", () => {
+    resizeCanvas();
+    drawOutwardTorsionCanvas();
+  });
+
+  // Initialize
+  resizeCanvas();
+  evaluatePairedMatrixSystem(scaledTime);
+  renderLedgerAndJson();
+  animate();
+})();
+</script>
+</body>
+</html>
+ ^ words[idx]) >>> 0;
+    }
+
+    const tTag = Math.round(params.scaledTime * 1000) >>> 0;
+    words[7] = (words[7] ^ tTag) >>> 0;
+    return words.map(w => w.toString(16).padStart(8, "0")).join("");
+  }
+
+  // Bijective stage codepoint encoder/mirror coupled with outward torsion & anchor 137451154222
+  function transformCodepointBijective(cp, stageIdx, cVal, kVal, tauVal) {
+    const anchorSlice = Number((ANCHOR_RELATION >> BigInt((stageIdx * 3) % 24)) & 0xFFFFn);
+    const torsionSalt = Math.round(Math.pow(tauVal, Math.min(stageIdx, 16)) * 100) & 0xFFFF;
+    const dynamicKey = ((Math.round(Math.abs(cVal * 1000)) + Math.round(Math.abs(kVal * 100)) + anchorSlice + torsionSalt + stageIdx) & 0x1FFFFF);
+
+    const encoded = (cp ^ dynamicKey) & 0x1FFFFF;
+
+    const b0 = mirrorByte(encoded & 0xFF);
+    const b1 = mirrorByte((encoded >> 8) & 0xFF);
+    const b2 = mirrorByte((encoded >> 16) & 0xFF);
+    const mirroredWord = (b2 << 16) | (b1 << 8) | b0;
+
+    const invB0 = mirrorByte(mirroredWord & 0xFF);
+    const invB1 = mirrorByte((mirroredWord >> 8) & 0xFF);
+    const invB2 = mirrorByte((mirroredWord >> 16) & 0xFF);
+    const unmirrored = (invB2 << 16) | (invB1 << 8) | invB0;
+    const restoredCp = (unmirrored ^ dynamicKey) & 0x1FFFFF;
+
+    return {
+      encodedHex: "0x" + encoded.toString(16).toUpperCase().padStart(5, "0"),
+      mirroredHex: "0x" + mirroredWord.toString(16).toUpperCase().padStart(6, "0"),
+      restoredCp,
+      exactMatch: restoredCp === cp
+    };
+  }
+
+  // Core algorithmic solver generating the outward recurrence, exponential torsion, and paired matrix states
+  function evaluatePairedMatrixSystem(tNow) {
+    const S = parseFloat(sliderS.value);
+    const c = parseFloat(sliderC.value);
+    const k = parseFloat(sliderK.value);
+    const tau = parseFloat(sliderTau.value);
+    const timeScale = parseFloat(sliderTimeScale.value);
+    const N = parseInt(sliderN.value, 10);
+    const text = codepointInput.value || "Ææ(a0=S)";
+    const codepoints = Array.from(text).map(ch => ch.codePointAt(0));
+
+    valS.textContent = S.toFixed(2);
+    valC.textContent = c.toFixed(2);
+    valK.textContent = k.toFixed(2);
+    valTau.textContent = tau.toFixed(2);
+    valTimeScale.textContent = timeScale.toFixed(2) + "x";
+    valN.textContent = N;
+
+    const hasFixedPoint = Math.abs(1 - c) > 1e-6;
+    const aStar = hasFixedPoint ? k / (1 - c) : 0;
+    const dir = dualityFlip ? -1 : 1;
+
+    const records = [];
+    let aCurr = S;
+    let allExact = true;
+
+    for (let n = 0; n <= N; n++) {
+      // Closed-form verification: a_n = S*c^n + k*(c^n - 1)/(c - 1)
+      const closedFormAn = hasFixedPoint
+        ? S * Math.pow(c, n) + k * ((Math.pow(c, n) - 1) / (c - 1))
+        : S + n * k;
+
+      // Exact reverse step verification: a_{n-1} = (a_n - k) / c
+      const prevRecovered = n === 0 ? S : (aCurr - k) / c;
+
+      // Outward radial expansion envelope r_out(n) combining shell step & recurrence magnitude
+      const outwardShell = (n + 1) / (N + 1);
+      const normAn = Math.tanh(Math.abs(aCurr) / Math.max(25, Math.abs(S) * 1.35));
+      const radialR = 0.14 + 0.82 * (0.65 * outwardShell + 0.35 * normAn);
+
+      // Exponential rotational torsion: angular velocity grows exponentially as tau^n
+      const expFactor = Math.pow(tau, n);
+      const baseOmega = 0.28 + (Number(ANCHOR_RELATION % 97n) / 240);
+      const torsionAngle = dir * (baseOmega * expFactor * tNow + n * (Math.PI / 5));
+
+      // Paired 2x2 Symplectic Matrix M_n(t) = [ q_n(t) | p_n(t) ]
+      // Forward column q_n rotated by +torsionAngle
+      const qx = radialR * Math.cos(torsionAngle);
+      const qy = radialR * Math.sin(torsionAngle);
+
+      // Conjugate inverse column p_n rotated with torsional shear phase shift
+      const shearDelta = (n * 0.22) * (tau - 0.95) + Math.PI * 0.85;
+      const px = radialR * Math.cos(-torsionAngle + shearDelta);
+      const py = radialR * Math.sin(-torsionAngle + shearDelta);
+
+      // 2x2 Matrix Determinant det([q_n, p_n]) = qx*py - qy*px (measures instantaneous torsional area)
+      const detM = qx * py - qy * px;
+
+      const cp = codepoints[n % codepoints.length];
+      const charDisplay = String.fromCodePoint(cp);
+      const codec = transformCodepointBijective(cp, n, c, k, tau);
+      if (!codec.exactMatch) allExact = false;
+
+      records.push({
+        n,
+        a_n: aCurr,
+        closedFormAn,
+        prevRecovered,
+        radialR,
+        expFactor,
+        torsionAngle,
+        qVec: [qx, qy],
+        pVec: [px, py],
+        detM,
+        cp,
+        charDisplay,
+        encodedHex: codec.encodedHex,
+        mirroredHex: codec.mirroredHex,
+        restoredChar: String.fromCodePoint(codec.restoredCp),
+        exactMatch: codec.exactMatch
+      });
+
+      aCurr = c * aCurr + k;
+    }
+
+    const digest = computeAlgorithmicDigest(records, { S, c, k, tau, N, scaledTime: tNow });
+    stageData = records;
+
+    latestDatasetPayload = {
+      engine: "HamiltonianOutwardTorsionSolver",
+      anchorRelation: "137451154222",
+      parameters: { S, c, k, tau, timeScale, N, scaledTime: Number(tNow.toFixed(4)), dualityFlip },
+      visualDigest256: digest,
+      bijectionVerified: allExact,
+      matrixStages: records.map(r => ({
+        stage: r.n,
+        a_n: Number(r.a_n.toFixed(6)),
+        prev_recovered: Number(r.prevRecovered.toFixed(6)),
+        exp_torsion_factor: Number(r.expFactor.toFixed(6)),
+        torsion_rad: Number(r.torsionAngle.toFixed(6)),
+        paired_matrix_M: [
+          [Number(r.qVec[0].toFixed(5)), Number(r.pVec[0].toFixed(5))],
+          [Number(r.qVec[1].toFixed(5)), Number(r.pVec[1].toFixed(5))]
+        ],
+        det_M: Number(r.detM.toFixed(6)),
+        codepoint: `U+${r.cp.toString(16).toUpperCase().padStart(4, "0")}`,
+        encoded: r.encodedHex,
+        mirrored: r.mirroredHex
+      }))
+    };
+
+    // Update UI indicators
+    bijectionBadge.textContent = allExact ? "BIJECTION: EXACT (0 DRIFT)" : "BIJECTION: DRIFT DETECTED";
+    torsionPill.textContent = `MAX TORSION: ${Math.pow(tau, N).toFixed(2)}x`;
+    hudFixed.textContent = `${tNow.toFixed(3)}s (${timeScale.toFixed(2)}x)`;
+
+    const outer = records[records.length - 1];
+    if (outer) {
+      hudForward.textContent = `a_${outer.n}=${outer.a_n.toFixed(2)} | q=(${outer.qVec[0].toFixed(2)}, ${outer.qVec[1].toFixed(2)})`;
+      hudInverse.textContent = `p=(${outer.pVec[0].toFixed(2)}, ${outer.pVec[1].toFixed(2)}) | ${outer.mirroredHex}`;
+      hudEnergy.textContent = `${outer.torsionAngle.toFixed(2)} rad | det=${outer.detM.toFixed(3)}`;
+    }
+
+    visualDigestBox.textContent = `DIGEST[256]: ${digest}`;
+    anchorTelemetry.innerHTML = `
+      <div><span class="eq-cyan">Outward Torsion Law:</span> &omega;<sub>n</sub> = &omega;<sub>0</sub> &middot; ${tau.toFixed(2)}<sup>n</sup> (Max ${Math.pow(tau, N).toFixed(2)}x)</div>
+      <div><span class="eq-emerald">Closed Form Anchor:</span> a<sub>0</sub>=${S.toFixed(2)}, a*=${hasFixedPoint ? aStar.toFixed(2) : "∞"}</div>
+      <div><span class="eq-violet">Visual Digest Prefix:</span> ${digest.slice(0, 24)}...</div>
+    `;
+  }
+
+  function renderLedgerAndJson() {
+    ledgerSummary.textContent = `${stageData.length} Outward Shells`;
+    ledgerBody.innerHTML = stageData.map(r => `
+      <tr>
+        <td><strong>n=${r.n}</strong></td>
+        <td style="color:var(--cyan);">${r.a_n.toFixed(3)}</td>
+        <td style="color:var(--amber);">${r.torsionAngle.toFixed(3)} rad</td>
+        <td>[<code>${r.qVec[0].toFixed(2)},${r.qVec[1].toFixed(2)}</code> | <code>${r.pVec[0].toFixed(2)},${r.pVec[1].toFixed(2)}</code>]</td>
+        <td style="color:var(--emerald);">${r.detM.toFixed(4)}</td>
+        <td><code>U+${r.cp.toString(16).toUpperCase().padStart(4, "0")}</code> (${escapeHtml(r.charDisplay)})</td>
+        <td><span style="color:var(--cyan);">${r.encodedHex}</span> &harr; <span style="color:var(--violet);">${r.mirroredHex}</span></td>
+        <td style="color:${r.exactMatch ? "var(--emerald)" : "var(--rose)"};">${r.exactMatch ? "✓" : "✗"}</td>
+      </tr>
+    `).join("");
+
+    if (latestDatasetPayload) {
+      datasetJsonBox.value = JSON.stringify(latestDatasetPayload, null, 2);
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+
+  function resizeCanvas() {
+    const rect = canvasBox.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawOutwardTorsionCanvas() {
+    const width = canvasBox.clientWidth;
+    const height = canvasBox.clientHeight;
+    const cx = width / 2;
+    const cy = height / 2;
+    const maxRadius = Math.min(width, height) * 0.43;
+
+    ctx.clearRect(0, 0, width, height);
+
+    if (!stageData.length) return;
+
+    // 1. Concentric Outward Radial Shell Rings (representing each outward recurrence step n)
+    stageData.forEach((d, idx) => {
+      const rPx = d.radialR * maxRadius;
+      ctx.beginPath();
+      ctx.strokeStyle = idx % 4 === 0 ? "rgba(6, 182, 212, 0.14)" : "rgba(148, 163, 184, 0.05)";
+      ctx.lineWidth = idx === 0 ? 1.5 : 1;
+      ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // 2. Continuous Torsional Spirograph Ribbon across paired matrices q(s) & p(s)
+    const tau = parseFloat(sliderTau.value);
+    const N = stageData.length - 1;
+    const dir = dualityFlip ? -1 : 1;
+    const baseOmega = 0.28 + (Number(ANCHOR_RELATION % 97n) / 240);
+
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(6, 182, 212, 0.26)";
+    ctx.lineWidth = 1.35;
+    const curveSamples = 520;
+    for (let i = 0; i <= curveSamples; i++) {
+      const s = (i / curveSamples) * N;
+      const nFloor = Math.floor(s);
+      const frac = s - nFloor;
+      const d0 = stageData[nFloor];
+      const d1 = stageData[Math.min(N, nFloor + 1)];
+      const interpR = (d0.radialR + (d1.radialR - d0.radialR) * frac) * maxRadius;
+
+      const contTheta = dir * (baseOmega * Math.pow(tau, s) * scaledTime + s * (Math.PI / 5));
+      const subEpicycle = Math.sin(s * Math.PI * 2 + scaledTime) * (maxRadius * 0.032);
+
+      const x = cx + (interpR + subEpicycle) * Math.cos(contTheta);
+      const y = cy + (interpR + subEpicycle) * Math.sin(contTheta);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Map paired matrix vectors to screen coordinates
+    const qScreenPts = stageData.map(d => ({
+      x: cx + d.qVec[0] * maxRadius,
+      y: cy + d.qVec[1] * maxRadius,
+      d
+    }));
+    const pScreenPts = stageData.map(d => ({
+      x: cx + d.pVec[0] * maxRadius,
+      y: cy + d.pVec[1] * maxRadius,
+      d
+    }));
+
+    // 3. Algorithmic Visual Shape Hull (connecting outer torsional matrix vertices into a dynamic geometric prism)
+    if (qScreenPts.length >= 3) {
+      ctx.save();
+      ctx.beginPath();
+      qScreenPts.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      for (let idx = pScreenPts.length - 1; idx >= 0; idx--) {
+        ctx.lineTo(pScreenPts[idx].x, pScreenPts[idx].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(16, 185, 129, 0.06)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.42)";
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Symplectic Torsion Chords connecting paired columns q_n(t) <-> p_n(t)
+    qScreenPts.forEach((qPt, idx) => {
+      const pPt = pScreenPts[idx];
+      ctx.beginPath();
+      ctx.strokeStyle = idx % 2 === 0 ? "rgba(245, 158, 11, 0.30)" : "rgba(139, 92, 246, 0.16)";
+      ctx.lineWidth = idx === qScreenPts.length - 1 ? 1.8 : 1;
+      ctx.moveTo(qPt.x, qPt.y);
+      ctx.lineTo(pPt.x, pPt.y);
+      ctx.stroke();
+    });
+
+    // 5. Forward Outward Spiral (Cyan) & Paired Inverse Spiral (Violet)
+    drawPolyline(qScreenPts, "#06b6d4", 2.1);
+    drawPolyline(pScreenPts, "#8b5cf6", 1.85);
+
+    // 6. Render Shell Vertices & Outward Labels
+    qScreenPts.forEach((qPt, idx) => {
+      const pPt = pScreenPts[idx];
+
+      ctx.fillStyle = "#06b6d4";
+      ctx.beginPath();
+      ctx.arc(qPt.x, qPt.y, idx === 0 || idx === qScreenPts.length - 1 ? 5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#8b5cf6";
+      ctx.beginPath();
+      ctx.arc(pPt.x, pPt.y, idx === 0 || idx === pScreenPts.length - 1 ? 5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (idx === 0 || idx === qScreenPts.length - 1) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.font = "11px monospace";
+        const label = idx === 0
+          ? `a0=S (${qPt.d.a_n.toFixed(1)})`
+          : `Shell ${idx}: a_${idx}=${qPt.d.a_n.toFixed(1)} [τ^${idx}=${qPt.d.expFactor.toFixed(1)}x]`;
+        ctx.fillText(label, qPt.x + 8, qPt.y - 6);
+      }
+    });
+  }
+
+  function drawPolyline(points, strokeStyle, lineWidth) {
+    if (points.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  let frameCounter = 0;
+  function animate() {
+    const timeScale = parseFloat(sliderTimeScale.value);
+    if (isAnimating) {
+      scaledTime += 0.012 * timeScale;
+    }
+    evaluatePairedMatrixSystem(scaledTime);
+    drawOutwardTorsionCanvas();
+
+    // Throttle DOM table/JSON updates to every 12 frames for smooth 60fps rendering
+    if (frameCounter % 12 === 0) {
+      renderLedgerAndJson();
+    }
+    frameCounter++;
+    requestAnimationFrame(animate);
+  }
+
+  // Expose structured algorithmic API globally for programmatic calls
+  window.HamiltonianTorsionEngine = {
+    getDataset: () => latestDatasetPayload,
+    getDigest: () => latestDatasetPayload ? latestDatasetPayload.visualDigest256 : null,
+    stepForward: (dt = 0.25) => {
+      scaledTime += dt;
+      evaluatePairedMatrixSystem(scaledTime);
+      drawOutwardTorsionCanvas();
+      renderLedgerAndJson();
+      return latestDatasetPayload;
+    },
+    invertStep: (a_n, c, k) => (a_n - k) / c
+  };
+
+  // Interactive Controls
+  [sliderS, sliderC, sliderK, sliderTau, sliderTimeScale, sliderN].forEach(el => {
+    el.addEventListener("input", () => {
+      evaluatePairedMatrixSystem(scaledTime);
+      renderLedgerAndJson();
+    });
+  });
+
+  codepointInput.addEventListener("input", () => {
+    evaluatePairedMatrixSystem(scaledTime);
+    renderLedgerAndJson();
+  });
+
+  document.getElementById("toggleAnimBtn").addEventListener("click", (e) => {
+    isAnimating = !isAnimating;
+    e.target.textContent = isAnimating ? "Pause Motion" : "Resume Motion";
+  });
+
+  document.getElementById("mirrorPhaseBtn").addEventListener("click", () => {
+    dualityFlip = !dualityFlip;
+    evaluatePairedMatrixSystem(scaledTime);
+    renderLedgerAndJson();
+  });
+
+  document.getElementById("presetAnchorBtn").addEventListener("click", () => {
+    sliderS.value = "137.45";
+    sliderC.value = "0.92";
+    sliderK.value = "15.42";
+    sliderTau.value = "1.14";
+    sliderTimeScale.value = "1.00";
+    sliderN.value = "20";
+    evaluatePairedMatrixSystem(scaledTime);
+    renderLedgerAndJson();
+  });
+
+  document.getElementById("callDatasetBtn").addEventListener("click", () => {
+    const data = window.HamiltonianTorsionEngine.stepForward(0.35);
+    copyNotice.textContent = `API Called: ${data.matrixStages.length} paired matrix stages | Digest: ${data.visualDigest256.slice(0, 16)}...`;
+  });
+
+  document.getElementById("copyDatasetBtn").addEventListener("click", () => {
+    datasetJsonBox.select();
+    document.execCommand("copy");
+    copyNotice.textContent = "Copied complete paired-matrix JSON dataset & visual digest to clipboard.";
+  });
+
+  window.addEventListener("resize", () => {
+    resizeCanvas();
+    drawOutwardTorsionCanvas();
+  });
+
+  // Initialize
+  resizeCanvas();
+  evaluatePairedMatrixSystem(scaledTime);
+  renderLedgerAndJson();
+  animate();
+})();
+</script>
+</body>
+</html>

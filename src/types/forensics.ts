@@ -362,4 +362,12 @@ export type ActiveTab =
   | 'sovereign-link'
   | 'core-fusion'
   | 'missing-evidence'
-  | 'manifest-lineage';
+  | 'manifest-lineage'
+  | 'memory-mesh'
+  | 'tailscale-router'
+  | 'url-database'
+  | 'screenshare-enclave'
+  | 'azazel-sequential'
+  | 'crystalline-admission'
+  | 'htos-synthesis'
+  | 'security-2fa';

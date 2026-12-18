@@ -91,8 +91,15 @@ OUT_DMG="\${SCRIPT_DIR}/NexusStudio-Catalina-10.15.dmg"
 echo "Preparing macOS Catalina 10.15+ NexusStudio.dmg staging directory..."
 rm -rf "\${STAGING}" "\${OUT_DMG}"
 mkdir -p "\${STAGING}"
-chmod +x "\${SCRIPT_DIR}/NexusStudio.app/Contents/MacOS/NexusStudio"
-cp -R "\${SCRIPT_DIR}/NexusStudio.app" "\${STAGING}/NexusStudio.app"
+
+APP_BUNDLE="\${SCRIPT_DIR}/NexusStudio.app"
+chmod +x "\${APP_BUNDLE}/Contents/MacOS/NexusStudio"
+# Strip quarantine attributes that trigger Gatekeeper blocks on macOS 10.15
+xattr -cr "\${APP_BUNDLE}" 2>/dev/null || true
+# Touch app bundle to force macOS LaunchServices to re-read Info.plist (LSMinimumSystemVersion 10.15)
+touch "\${APP_BUNDLE}"
+
+cp -R "\${APP_BUNDLE}" "\${STAGING}/NexusStudio.app"
 ln -s /Applications "\${STAGING}/Applications"
 
 echo "Building zlib-compressed UDZO Apple Disk Image (compatible with macOS Catalina 10.15+)..."
@@ -111,7 +118,13 @@ echo "Created: \${OUT_DMG} (macOS Catalina 10.15+ compatible)"
 echo "You can now right-click NexusStudio-Catalina-10.15.dmg -> Share -> AirDrop or Bluetooth File Exchange."
 `;
 
-  const electronCatalinaConfig = `/**
+  const electronCatalinaConfig = `const fs = require('fs');
+const path = require('path');
+const entitlementsFile = fs.existsSync(path.join(__dirname, 'build', 'entitlements.mac.plist'))
+  ? 'build/entitlements.mac.plist'
+  : undefined;
+
+/**
  * electron-builder configuration for macOS Catalina 10.15 and higher.
  * Uses Electron 32.3.3 (final LTS supporting macOS 10.15) and UDZO DMG format.
  */
@@ -126,10 +139,10 @@ module.exports = {
   mac: {
     category: 'public.app-category.developer-tools',
     minimumSystemVersion: '10.15.0',
-    hardenedRuntime: true,
+    hardenedRuntime: Boolean(entitlementsFile),
     gatekeeperAssess: false,
-    entitlements: 'build/entitlements.mac.plist',
-    entitlementsInherit: 'build/entitlements.mac.plist',
+    entitlements: entitlementsFile,
+    entitlementsInherit: entitlementsFile,
     target: [{ target: 'dmg', arch: ['x64', 'arm64'] }],
     extendInfo: {
       LSMinimumSystemVersion: '10.15',

@@ -1,7 +1,7 @@
-import { Express, Request, Response } from 'express';
+import type { Express, Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
-import { verifyFirebaseOperator } from './geminiSingularityRoutes.js';
-import { callGeminiResilient, PRIMARY_GEMINI_MODEL } from './resilientRouter.js';
+import { verifyFirebaseOperator } from './geminiSingularityRoutes.ts';
+import { callGeminiResilient, PRIMARY_GEMINI_MODEL } from './resilientRouter.ts';
 
 export interface FusionSourcePackagePayload {
   name: string;

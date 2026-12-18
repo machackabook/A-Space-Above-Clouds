@@ -1,13 +1,13 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { Express, Request, Response } from 'express';
+import type { Express, Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   callGeminiResilient,
   PRIMARY_GEMINI_MODEL,
-} from './resilientRouter.js';
-import { validateSafePublicHttpsUrl } from './cloudGatewayRoutes.js';
+} from './resilientRouter.ts';
+import { validateSafePublicHttpsUrl } from './cloudGatewayRoutes.ts';
 
 interface VerifiedUser {
   uid: string;

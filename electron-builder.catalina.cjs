@@ -1,12 +1,15 @@
-/**
- * electron-builder configuration targeting macOS Catalina 10.15 and higher.
- * Note: Electron 32.x is the final LTS series supporting macOS 10.15 (Catalina).
- * Intel x64 is built natively for Catalina 10.15 alongside arm64 Apple Silicon.
- */
+const fs = require('fs');
+const path = require('path');
+
+const entitlementsFile = fs.existsSync(path.join(__dirname, 'build', 'entitlements.mac.plist'))
+  ? 'build/entitlements.mac.plist'
+  : undefined;
+
 module.exports = {
   appId: 'io.nexusstudio.forensic.app',
   productName: 'Nexus Forensic Studio',
   copyright: 'Copyright © Nexus Forensic Studio',
+  // Electron 32.3.3 is the final LTS series supporting macOS 10.15 (Catalina).
   electronVersion: '32.3.3',
   asar: true,
   directories: {
@@ -25,10 +28,10 @@ module.exports = {
   mac: {
     category: 'public.app-category.developer-tools',
     minimumSystemVersion: '10.15.0',
-    hardenedRuntime: true,
+    hardenedRuntime: Boolean(entitlementsFile),
     gatekeeperAssess: false,
-    entitlements: 'build/entitlements.mac.plist',
-    entitlementsInherit: 'build/entitlements.mac.plist',
+    entitlements: entitlementsFile,
+    entitlementsInherit: entitlementsFile,
     icon: 'public/pwa-512x512.png',
     target: [
       {

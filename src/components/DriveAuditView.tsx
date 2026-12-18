@@ -24,6 +24,11 @@ import {
   enumerateDriveFolderRecursive,
   listDriveFolderChildren,
 } from '../utils/driveForensicScanner';
+import {
+  loadLocalDriveDeepDiveCache,
+  PersistentGoogleEndpoint,
+  saveLocalDriveDeepDiveCache,
+} from '../utils/drivePersistenceFirestore';
 
 interface DriveAuditViewProps {
   user: User | null;
@@ -33,6 +38,7 @@ interface DriveAuditViewProps {
   authError: string | null;
   auditedDriveCount: number;
   observedTableCount: number;
+  persistedEndpoints?: PersistentGoogleEndpoint[];
   onSignIn: () => Promise<void>;
   onReconnectDrive?: () => Promise<void>;
   onSignOut: () => Promise<void>;
@@ -58,6 +64,7 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
   authError,
   auditedDriveCount,
   observedTableCount,
+  persistedEndpoints = [],
   onSignIn,
   onReconnectDrive,
   onSignOut,
@@ -89,9 +96,52 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
     redactions: number;
     hits: number;
   } | null>(null);
+  const [cacheUpdatedUtc, setCacheUpdatedUtc] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const hasAutoDiscoveredRef = useRef(false);
+
+  // Hydrate persisted Drive deep-dive index across reload/refresh/close/open
+  useEffect(() => {
+    let cancelled = false;
+    void loadLocalDriveDeepDiveCache().then((cached) => {
+      if (cancelled || !cached) return;
+      if (cached.entries.length > 0) {
+        setEntries((prev) => (prev.length > 0 ? prev : cached.entries));
+        setMode(cached.mode || 'discovery');
+        setCacheUpdatedUtc(cached.updatedUtc);
+        setStatusMessage(
+          `Restored ${cached.entries.length} persisted Drive deep-dive item(s) from cache (${cached.updatedUtc.slice(0, 19).replace('T', ' ')} UTC).`
+        );
+      }
+      if (cached.lastAuditSummary) {
+        setLastAuditSummary((prev) => prev || cached.lastAuditSummary);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const persistDeepDiveCache = (
+    nextMode: 'discovery' | 'deep-crawl' | 'browse',
+    nextEntries: DriveFileEntry[],
+    nextSummary: {
+      filesAudited: number;
+      tablesFound: number;
+      redactions: number;
+      hits: number;
+    } | null
+  ) => {
+    const updatedUtc = new Date().toISOString();
+    setCacheUpdatedUtc(updatedUtc);
+    void saveLocalDriveDeepDiveCache({
+      mode: nextMode,
+      entries: nextEntries,
+      lastAuditSummary: nextSummary,
+      updatedUtc,
+    });
+  };
 
   const handleDriveError = (err: unknown) => {
     if (err instanceof Error && err.message === 'AUTH_EXPIRED') {
@@ -116,6 +166,7 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
         setStatusMessage(msg)
       );
       setEntries(found);
+      persistDeepDiveCache('discovery', found, lastAuditSummary);
       const selectableFiles = found.filter((f) => f.mimeType !== DRIVE_FOLDER_MIME);
       setSelectedIds(new Set(selectableFiles.slice(0, 60).map((f) => f.id)));
       setStatusMessage(
@@ -145,6 +196,7 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
         400
       );
       setEntries(crawled);
+      persistDeepDiveCache('deep-crawl', crawled, lastAuditSummary);
       const priorityFiles = crawled.filter(
         (f) =>
           f.mimeType !== DRIVE_FOLDER_MIME &&
@@ -172,6 +224,7 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
     try {
       const items = await listDriveFolderChildren(accessToken, folderId, query);
       setEntries(items);
+      persistDeepDiveCache('browse', items, lastAuditSummary);
       setSelectedIds(new Set());
       setStatusMessage(
         `Showing ${items.length} item(s). Open a folder or select files to run a read-only forensic audit.`
@@ -183,16 +236,18 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
     }
   };
 
-  // Automatically trigger read-only Nexus discovery once user connects Drive
+  // Automatically trigger read-only Nexus discovery once user connects Drive (unless cached entries already restored)
   useEffect(() => {
     if (accessToken && !needsAuth && !hasAutoDiscoveredRef.current) {
       hasAutoDiscoveredRef.current = true;
-      void runNexusDiscovery();
+      if (entries.length === 0) {
+        void runNexusDiscovery();
+      }
     }
     if (!accessToken) {
       hasAutoDiscoveredRef.current = false;
     }
-  }, [accessToken, needsAuth]);
+  }, [accessToken, needsAuth, entries.length]);
 
   const handleEnterFolder = (folder: DriveFileEntry) => {
     const nextStack = [...folderStack, { id: folder.id, name: folder.name }];
@@ -268,12 +323,14 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
       const redactions = audited.reduce((acc, a) => acc + a.redactionCount, 0);
       const hits = audited.reduce((acc, a) => acc + a.keywordHits.length, 0);
 
-      setLastAuditSummary({
+      const nextSummary = {
         filesAudited: audited.length,
         tablesFound,
         redactions,
         hits,
-      });
+      };
+      setLastAuditSummary(nextSummary);
+      persistDeepDiveCache(mode, entries, nextSummary);
       setStatusMessage(
         `Read-only audit finished: ${audited.length} Google Drive file(s) hashed and analyzed.`
       );
@@ -429,9 +486,9 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
               </p>
             </div>
             <div>
-              <div className="font-medium text-slate-900">In-Memory Session Only</div>
+              <div className="font-medium text-slate-900">In-Memory Token · Durable Deep Dive</div>
               <p className="mt-0.5 leading-relaxed">
-                Access credentials stay strictly in browser memory and are cleared immediately on sign-out.
+                OAuth tokens stay strictly in memory, while all audited Drive manifests, entries, and endpoint records survive reload and close/open.
               </p>
             </div>
             <div>
@@ -442,6 +499,81 @@ export const DriveAuditView: React.FC<DriveAuditViewProps> = ({
             </div>
           </div>
         </div>
+
+        {(auditedDriveCount > 0 || entries.length > 0 || persistedEndpoints.length > 0) && (
+          <div className="bg-white border border-slate-200 rounded-md p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Persisted Google Drive Deep Dive &amp; Connecting Endpoints
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Restored automatically across reload/close: {auditedDriveCount} audited file(s), {entries.length} indexed Drive entry(s), {persistedEndpoints.length} Google endpoint(s)
+                  {cacheUpdatedUtc ? ` · Last crawl ${cacheUpdatedUtc.slice(0, 19).replace('T', ' ')} UTC` : ''}.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('pipeline')}
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-md hover:bg-slate-800 cursor-pointer"
+                >
+                  Pipeline ({auditedDriveCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('manifest-lineage')}
+                  className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 text-slate-800 rounded-md hover:bg-slate-50 cursor-pointer"
+                >
+                  SHA-256 Manifest
+                </button>
+              </div>
+            </div>
+
+            {entries.length > 0 && (
+              <div className="border border-slate-200 rounded-md overflow-hidden max-h-64 overflow-y-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+                    <tr>
+                      <th className="py-2 px-3 font-medium">Cached Drive Deep Dive Item</th>
+                      <th className="py-2 px-3 font-medium">Modified UTC</th>
+                      <th className="py-2 px-3 font-medium text-right">Size</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {entries.slice(0, 40).map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="py-2 px-3 font-mono text-slate-900">
+                          {entry.resolvedPath || entry.name}
+                        </td>
+                        <td className="py-2 px-3 font-mono tabular-nums text-slate-500">
+                          {entry.modifiedTime ? entry.modifiedTime.slice(0, 19).replace('T', ' ') : '—'}
+                        </td>
+                        <td className="py-2 px-3 font-mono tabular-nums text-right text-slate-600">
+                          {entry.mimeType === DRIVE_FOLDER_MIME ? 'Folder' : formatBytes(entry.size)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {persistedEndpoints.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {persistedEndpoints.slice(0, 8).map((ep) => (
+                  <div key={ep.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-md text-xs space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900 truncate">{ep.serviceName}</span>
+                      <span className="font-mono text-[10px] text-indigo-700 shrink-0">{ep.status}</span>
+                    </div>
+                    <div className="font-mono text-[10px] text-slate-500 truncate">{ep.endpointUrl}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }

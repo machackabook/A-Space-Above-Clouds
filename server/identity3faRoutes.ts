@@ -1,9 +1,9 @@
 import crypto from 'crypto';
-import { Express, Request, Response } from 'express';
+import type { Express, Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
-import { verifyFirebaseOperator } from './geminiSingularityRoutes.js';
-import { geminiKeyPool } from './keyPoolManager.js';
-import { callGeminiResilient, PRIMARY_GEMINI_MODEL } from './resilientRouter.js';
+import { verifyFirebaseOperator } from './geminiSingularityRoutes.ts';
+import { geminiKeyPool } from './keyPoolManager.ts';
+import { callGeminiResilient, PRIMARY_GEMINI_MODEL } from './resilientRouter.ts';
 
 interface PhoneOtpChallenge {
   uid: string;

@@ -49,6 +49,8 @@ fi
 
 npx --yes electron-builder@25.1.8 \
   --config "${ROOT_DIR}/electron-builder.catalina.cjs" \
+  --c.electronVersion=32.3.3 \
+  --c.mac.minimumSystemVersion=10.15.0 \
   --mac dmg \
   ${ARCH_ARGS}
 

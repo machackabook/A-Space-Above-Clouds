@@ -1,0 +1,683 @@
+# Nexus / Gaia Symplectic Inference & Golden-Army-Cog Engine
+
+#!/usr/bin/env python3"""
+Nexus / Gaia — Symplectic Phase-Space Blueprint & Golden-Army-Cog Engine
+=========================================================================
+Merges:
+  1. Phase-Space Schematic Generator (SVG/PNG blueprint with canonical q, p, lambda coordinates)
+  2. Multi-Omni Portability & Sensor Telemetry State Engine ($(( q_i*q_i + p_i*p_i + lambda_i )))
+  3. Distributed vLLM + Mooncake KV-Store Cluster Orchestrator (Qwen/Qwen4-35B-A3B-FP8 + FlashInfer)
+  4. NEXUS_CORE [GOLDEN-ARMY-COG] Persistent State, SHA-256 Integrity & Append-Only Ledger Manager
+
+Preserves all original geometric weights, resonant oscillator parameters, KV-cache
+eviction thresholds, speculative decoding configs, routing policies, and state receipts."""
+import osimport jsonimport mathimport timeimport hashlibimport shutilimport subprocessimport urllib.requestimport urllib.errorfrom datetime import datetimefrom pathlib import Pathfrom dataclasses import dataclass, fieldfrom typing import List, Dict, Tuple, Optional
+
+# ==============================================================================# 1. CONFIGURATION & CLUSTER CONSTANTS (Exact Weights & Parameters Preserved)# ==============================================================================
+
+@dataclassclass ClusterConfig:
+    model_name: str = "Qwen/Qwen4-35B-A3B-FP8"
+    vllm_image: str = "vllm/vllm-openai:nightly"
+    mooncake_master_ip: str = os.getenv("MOONCAKE_MASTER_IP", "127.0.0.1")
+    mooncake_master_port: int = 50051
+    mooncake_config_path: str = os.getenv(
+        "MOONCAKE_CONFIG_PATH", "/etc/mooncake/mooncake_vllm_config.json"
+    )
+    mooncake_store_config_path: str = os.getenv(
+        "MOONCAKE_STORE_CONFIG_PATH", "/etc/mooncake/mooncake_store_config.json"
+    )
+    mooncake_device_name: str = os.getenv("MOONCAKE_DEVICE_NAME", "")
+    mooncake_store_device_name: str = os.getenv("MOONCAKE_STORE_DEVICE_NAME", "")
+
+    # Master RPC & Eviction Weights
+    rpc_thread_num: int = 4
+    default_kv_lease_ttl: int = 30000
+    eviction_high_watermark_ratio: float = 0.95
+    eviction_ratio: float = 0.10
+
+    # vLLM Engine Weights
+    tensor_parallel_size: int = 1
+    kv_cache_dtype: str = "nvfp4"
+    indexer_kv_dtype: str = "fp8"
+    gpu_memory_utilization: float = 0.95
+    max_num_seqs: int = 256
+    max_num_batched_tokens: int = 8192
+    num_speculative_tokens: int = 3
+
+    # Router Policy Weights
+    router_port: int = 30080
+    cache_threshold: float = 0.5
+    balance_abs_threshold: int = 4
+    balance_rel_threshold: float = 1.1
+    backend_urls: List[str] = field(default_factory=lambda: [
+        os.getenv(f"VLLM_INSTANCE_{i}", f"http://127.0.0.{i}:8000")
+        for i in range(1, 13)
+    ])
+
+# ==============================================================================# 2. NEXUS_CORE [GOLDEN-ARMY-COG] PERSISTENT STATE & INTEGRITY ENGINE# ==============================================================================
+class NexusGoldenCore:
+    """
+    Implements the [NEXUS_CORE][GOLDEN-ARMY-COG] protocol:
+      - Timestamped backup of existing golden.env
+      - Atomic write of canonical non-secret state (chmod 600)
+      - Shell syntax validation via `bash -n`
+      - Idempotent single-entry registration in ~/.bashrc
+      - Required variable verification
+      - SHA-256 activation receipt appended to ~/.nexus/ledger.appendonly (chmod 600)
+    """
+
+    REQUIRED_VARS = (
+        "NEXUS_IDENTITY",
+        "NEXUS_PROTOCOL",
+        "NEXUS_STATE",
+        "NEXUS_EXECUTION_MODE",
+        "NEXUS_QUIET_MODE",
+        "NEXUS_INTEGRITY",
+        "NEXUS_GOVERNANCE",
+    )
+
+    CANONICAL_STATE_ENV = """# NEXUS_CORE — GOLDEN ARMY COG
+export NEXUS_IDENTITY="NEXUS_CORE"
+export NEXUS_PROTOCOL="GOLDEN_ARMY_COG"
+export NEXUS_STATE="CHAOS_HARMONIZED"
+export NEXUS_EXECUTION_MODE="full_forge"
+export NEXUS_INTENT="construction"
+export NEXUS_QUIET_MODE="true"
+export NEXUS_ANIMA="anima dorata"
+export NEXUS_INTEGRITY="audit_first"
+export NEXUS_GOVERNANCE="observe_propose_validate_promote"
+
+# Capability labels are not proof of installation or connectivity.
+export NEXUS_CAPABILITIES="gemini,aws,node"
+export NEXUS_GEMINI_STATUS="needs_api_validation"
+export NEXUS_AWS_STATUS="needs_credentials_validation"
+export NEXUS_NODE_STATUS="needs_runtime_validation"
+export NEXUS_KALI_STATUS="pending""""
+
+    def __init__(self, home_dir: Optional[Path] = None):
+        self.home = Path(home_dir) if home_dir else Path.home()
+        self.nexus_home = self.home / ".nexus"
+        self.state_dir = self.nexus_home / "state"
+        self.log_dir = self.nexus_home / "logs"
+        self.state_file = self.state_dir / "golden.env"
+        self.ledger = self.nexus_home / "ledger.appendonly"
+        self.bashrc = self.home / ".bashrc"
+
+    def _parse_exports(self) -> Dict[str, str]:
+        env_map: Dict[str, str] = {}
+        for line in self.CANONICAL_STATE_ENV.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("export ") and "=" in stripped:
+                kv = stripped[len("export "):]
+                k, v = kv.split("=", 1)
+                env_map[k.strip()] = v.strip().strip('"').strip("'")
+        return env_map
+
+    def activate(self, register_bashrc: bool = True, print_report: bool = True) -> Dict[str, str]:
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+
+        # 1. Preserve an existing state file
+        backup_path = ""
+        if self.state_file.exists():
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup = self.state_file.with_name(f"{self.state_file.name}.backup.{stamp}")
+            shutil.copy2(self.state_file, backup)
+            backup_path = str(backup)
+
+        # 2. Write canonical, non-secret configuration with chmod 600
+        self.state_file.write_text(self.CANONICAL_STATE_ENV, encoding="utf-8")
+        os.chmod(self.state_file, 0o600)
+
+        # 3. Validate the configuration as shell syntax
+        syntax_status = "PASS"
+        if shutil.which("bash"):
+            res = subprocess.run(
+                ["bash", "-n", str(self.state_file)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if res.returncode != 0:
+                raise RuntimeError(f"State syntax validation failed: {res.stderr.strip()}")
+        else:
+            syntax_status = "PASS_PYTHON_FALLBACK"
+
+        # 4. Install exactly one loader entry in .bashrc
+        if register_bashrc:
+            existing_lines = (
+                self.bashrc.read_text(encoding="utf-8").splitlines()
+                if self.bashrc.exists()
+                else []
+            )
+            filtered = [
+                ln for ln in existing_lines
+                if "# NEXUS_GOLDEN_STATE_LOADER" not in ln
+                and 'source "$HOME/.nexus/state/golden.env"' not in ln
+            ]
+            loader_block = [
+                "",
+                "# NEXUS_GOLDEN_STATE_LOADER",
+                'if [ -r "$HOME/.nexus/state/golden.env" ]; then',
+                '  source "$HOME/.nexus/state/golden.env"',
+                "fi",
+            ]
+            self.bashrc.write_text("\n".join(filtered + loader_block) + "\n", encoding="utf-8")
+
+        # 5. Activate in current process environment & verify required state values
+        state_vars = self._parse_exports()
+        for k, v in state_vars.items():
+            os.environ[k] = v
+
+        for name in self.REQUIRED_VARS:
+            if not os.environ.get(name, ""):
+                raise ValueError(f"VERIFY_FAIL: {name} is empty")
+
+        # 6. Create verifiable SHA-256 activation receipt
+        state_hash = hashlib.sha256(self.state_file.read_bytes()).hexdigest()
+        timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        receipt = {
+            "timestamp": timestamp,
+            "event": "GOLDEN_ARMY_COG_ACTIVATED",
+            "identity": state_vars["NEXUS_IDENTITY"],
+            "state": state_vars["NEXUS_STATE"],
+            "mode": state_vars["NEXUS_EXECUTION_MODE"],
+            "state_sha256": state_hash,
+        }
+        self.ledger.parent.mkdir(parents=True, exist_ok=True)
+        with self.ledger.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(receipt, separators=(",", ":")) + "\n")
+        os.chmod(self.ledger, 0o600)
+
+        if print_report:
+            report_lines = [
+                "\n=== NEXUS CORE STATE ===",
+                f"Identity:       {state_vars['NEXUS_IDENTITY']}",
+                f"Protocol:       {state_vars['NEXUS_PROTOCOL']}",
+                f"State:          {state_vars['NEXUS_STATE']}",
+                f"Execution mode: {state_vars['NEXUS_EXECUTION_MODE']}",
+                f"Quiet mode:     {state_vars['NEXUS_QUIET_MODE']}",
+                f"Anima:          {state_vars['NEXUS_ANIMA']}",
+                f"Governance:     {state_vars['NEXUS_GOVERNANCE']}",
+                "\n=== INTEGRITY ===",
+                f"State syntax:   {syntax_status}",
+                f"State SHA-256:  {state_hash}",
+                f"Ledger:         {self.ledger}",
+                "Receipt:        APPENDED",
+                "\nSESSION ALIVE — NEXUS state loaded in this environment.\n",
+            ]
+            print("\n".join(report_lines))
+
+        return {
+            "state_file": str(self.state_file),
+            "backup_file": backup_path,
+            "syntax": syntax_status,
+            "state_sha256": state_hash,
+            "ledger": str(self.ledger),
+            "receipt": receipt,
+        }
+
+# ==============================================================================# 3. SYMPLECTIC SENSOR & MULTI-OMNI PORTABILITY ENGINE# ==============================================================================
+class SymplecticPhaseEngine:
+    """
+    Computes the canonical integer/float invariant:
+        H_i = q_i * q_i + p_i * p_i + lambda_i
+    Tracks multi-omni sensor telemetry across distributed nodes.
+    """
+
+    def __init__(self, orbital_modes: Optional[List[Tuple[float, float, float, float]]] = None):
+        # Exact orbital resonant weights from Nexus / Gaia Plate 01 Rev 04D
+        self.orbital_modes = orbital_modes or [
+            (310, 245, 0.00, 0),
+            (285, 220, 0.45, 22),
+            (260, 205, 1.00, 45),
+            (235, 185, 1.55, 68),
+            (210, 165, 2.00, 92),
+            (185, 145, 2.55, 115),
+            (160, 125, 3.10, 138),
+            (135, 105, 3.65, 160),
+        ]
+
+    @staticmethod
+    def evaluate_invariant(q_i: float, p_i: float, lambda_i: float) -> float:
+        """Evaluates $(( q_i*q_i + p_i*p_i + lambda_i ))"""
+        return (q_i * q_i) + (p_i * p_i) + lambda_i
+
+    def sample_sensor_manifold(self, steps: int = 720) -> List[Dict[str, float]]:
+        """Generates canonical phase-space coordinates (q, p, lambda, H) across modes."""
+        telemetry = []
+        for mode_idx, (a, b, phase, rot) in enumerate(self.orbital_modes):
+            ang = math.radians(rot)
+            cos_a, sin_a = math.cos(ang), math.sin(ang)
+            for k in range(0, steps + 1, max(1, steps // 12)):
+                t = 2 * math.pi * k / steps
+                rr = 1.0 + 0.055 * math.sin(3 * t + phase) + 0.025 * math.cos(5 * t - phase)
+                x = a * math.cos(t) * rr
+                y = b * math.sin(t) * (1.0 + 0.045 * math.cos(2 * t + phase))
+
+                q_i = x * cos_a - y * sin_a
+                p_i = x * sin_a + y * cos_a
+                lambda_i = float(mode_idx + 1) * math.cos(phase)
+                h_i = self.evaluate_invariant(q_i, p_i, lambda_i)
+
+                telemetry.append({
+                    "mode": mode_idx,
+                    "q_i": round(q_i, 4),
+                    "p_i": round(p_i, 4),
+                    "lambda_i": round(lambda_i, 4),
+                    "invariant_H": round(h_i, 4),
+                })
+        return telemetry
+
+# ==============================================================================# 4. PHASE-SPACE TECHNICAL BLUEPRINT RENDERER (SVG + PNG)# ==============================================================================
+class BlueprintRenderer:
+    """Renders the 1600x1100 Nexus / Gaia Phase-Space Schematic Plate."""
+
+    W, H = 1600, 1100
+
+    def __init__(self, engine: SymplecticPhaseEngine):
+        self.engine = engine
+
+    def build_svg(
+        self,
+        active_invariant: Optional[float] = None,
+        state_sha256: Optional[str] = None,
+    ) -> str:
+        parts = [f'''<svg xmlns="http://www.w3.org/2000/svg" width="{self.W}" height="{self.H}" viewBox="0 0 {self.W} {self.H}">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#8fc8ff" stroke-width="0.7" opacity="0.19"/>
+    </pattern>
+    <pattern id="minor" width="10" height="10" patternUnits="userSpaceOnUse">
+      <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#8fc8ff" stroke-width="0.45" opacity="0.08"/>
+    </pattern>
+    <style>
+      .line{{fill:none;stroke:#f1f8ff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}}
+      .fine{{fill:none;stroke:#d8edff;stroke-width:1;opacity:.8}}
+      .dim{{fill:none;stroke:#d8edff;stroke-width:1;stroke-dasharray:5 6;opacity:.72}}
+      .accent{{fill:none;stroke:#a8dcff;stroke-width:1.3}}
+      .txt{{font-family:Arial,Helvetica,sans-serif;fill:#f4f9ff;letter-spacing:2px}}
+      .small{{font-size:12px;letter-spacing:1.4px}}
+      .med{{font-size:16px;letter-spacing:2.4px}}
+      .large{{font-size:29px;letter-spacing:4px;font-weight:500}}
+      .micro{{font-size:10px;letter-spacing:1px}}
+    </style>
+  </defs>
+  <rect width="1600" height="1100" fill="#073b86"/>
+  <rect width="1600" height="1100" fill="url(#minor)"/>
+  <rect width="1600" height="1100" fill="url(#grid)"/>''']
+        # Outer sheet frame and registration marks
+        parts.append('''
+  <rect x="42" y="42" width="1516" height="1016" class="fine"/>
+  <path class="line" d="M42 82h28 M42 82v-28 M1558 82h-28 M1558 82v-28 M42 1018h28 M42 1018v28 M1558 1018h-28 M1558 1018v28"/>
+  <text x="82" y="88" class="txt med">NEXUS / GAIA — PHASE-SPACE PLATE</text>
+  <text x="1518" y="88" text-anchor="end" class="txt small">PLATE 01 · REV 04D · GOLDEN-ARMY-COG</text>
+  <path d="M82 108H1518" class="fine"/>''')
+        # Main subject centered
+        cx, cy = 790, 555
+        parts.append(f'<g transform="translate({cx} {cy})">')
+
+        # Construction circles
+        for r in [105, 155, 210, 265, 322]:
+            parts.append(f'<circle r="{r}" class="dim"/>')
+
+        # Cross axes
+        parts.append('<path d="M-390 0H390 M0 -390V390" class="accent"/>')
+
+        # 4D projected grid: diamond planes, diagonals and nested projected squares
+        for s in [90, 150, 215, 280, 345]:
+            parts.append(f'<path d="M0 {-s} L{s} 0 L0 {s} L{-s} 0 Z" class="dim"/>')
+            parts.append(f'<path d="M{-s} {-s/2} L{s} {s/2} M{-s} {s/2} L{s} {-s/2}" class="dim"/>')
+
+        # Orbital resonant curves
+        for idx, (a, b, phase, rot) in enumerate(self.engine.orbital_modes):
+            pts = []
+            ang = math.radians(rot)
+            cos_a, sin_a = math.cos(ang), math.sin(ang)
+            for k in range(721):
+                t = 2 * math.pi * k / 720
+                rr = 1 + 0.055 * math.sin(3 * t + phase) + 0.025 * math.cos(5 * t - phase)
+                x = a * math.cos(t) * rr
+                y = b * math.sin(t) * (1 + 0.045 * math.cos(2 * t + phase))
+                xr = x * cos_a - y * sin_a
+                yr = x * sin_a + y * cos_a
+                pts.append((xr, yr))
+            d = "M " + " ".join(
+                (f"{x:.2f},{y:.2f}" if i == 0 else f"L{x:.2f},{y:.2f}")
+                for i, (x, y) in enumerate(pts)
+            )
+            parts.append(f'<path d="{d}" class="line" opacity="{0.96 - idx * 0.045:.3f}"/>')
+
+        # Cardinal nodes and central diamond
+        for x, y, label in [(0, -345, "+τ"), (345, 0, "+q"), (0, 345, "−τ"), (-345, 0, "−q")]:
+            parts.append(f'<path d="M{x-10} {y}h20 M{x} {y-10}v20" class="line"/>')
+            parts.append(f'<circle cx="{x}" cy="{y}" r="5" class="line"/>')
+            parts.append(f'<text x="{x+15}" y="{y-13}" class="txt small">{label}</text>')
+
+        parts.append('<path d="M0 -18 L18 0 L0 18 L-18 0 Z" class="line"/>')
+        parts.append('<path d="M0 -31V-20 M31 0H20 M0 31V20 M-31 0H-20" class="line"/>')
+        parts.append('<circle r="4" fill="#f4f9ff"/>')
+
+        # Centerline ticks
+        for t in range(-320, 321, 20):
+            if t == 0:
+                continue
+            parts.append(f'<path d="M{t} -5v10 M-5 {t}h10" class="fine"/>')
+
+        parts.append('</g>')
+
+        # Leader lines / callouts
+        parts.append('''
+  <path d="M1118 315 L1260 235 H1460" class="fine"/>
+  <text x="1270" y="220" class="txt small">RESONANT ORBIT FAMILY</text>
+  <text x="1270" y="242" class="txt micro">COUPLED OSCILLATORY MODES</text>
+  <path d="M472 730 L300 830 H105" class="fine"/>
+  <text x="105" y="855" class="txt small">SYMPLECTIC PHASE SPACE</text>
+  <text x="105" y="877" class="txt micro">CANONICAL COORDINATES (q, p)</text>
+  <path d="M790 535 V430 H1010" class="fine"/>
+  <text x="1020" y="425" class="txt small">INVARIANT CORE</text>
+  <text x="1020" y="447" class="txt micro">CENTRAL REFERENCE / ORIGIN</text>''')
+
+        # Inset A: Phase Portrait
+        parts.append('<rect x="90" y="155" width="270" height="190" class="fine"/>')
+        parts.append('<text x="104" y="178" class="txt small">A / PHASE TRACE</text>')
+        parts.append('''<g transform="translate(225 255)">
+    <path d="M-100 0H100 M0 -65V65" class="fine"/>
+    <ellipse rx="82" ry="48" class="line"/>
+    <ellipse rx="58" ry="34" transform="rotate(-28)" class="line"/>
+    <path d="M-82 0 C-42 -58 42 -58 82 0 C42 58 -42 58 -82 0Z" class="dim"/>
+    <circle r="3" fill="#f4f9ff"/>
+    <text x="104" y="4" class="txt micro">q</text><text x="7" y="-69" class="txt micro">p</text>
+  </g>''')
+
+        # Inset B: Orthogonal Projection
+        parts.append('<rect x="1240" y="690" width="270" height="190" class="fine"/>')
+        parts.append('<text x="1254" y="713" class="txt small">B / ORTHO PROJECTION</text>')
+        parts.append('''<g transform="translate(1375 790)">
+    <path d="M-88 0H88 M0 -62V62" class="fine"/>
+    <circle r="58" class="line"/>
+    <path d="M-58 0L0 -58L58 0L0 58Z" class="line"/>
+    <path d="M-42 -42L42 42 M-42 42L42 -42" class="dim"/>
+    <path d="M-72 -72H72V72H-72Z" class="dim"/>
+  </g>''')
+
+        # Technical source annotation & footer
+        inv_tag = f" · H_0={active_invariant:.2f}" if active_invariant is not None else ""
+        sha_tag = f" · SHA256:{state_sha256[:12]}" if state_sha256 else ""
+        parts.append(f'''
+  <rect x="90" y="925" width="1420" height="88" class="fine"/>
+  <text x="112" y="953" class="txt small">SYSTEM SOURCE / INTEGER EXPANSION FORM{inv_tag}{sha_tag}</text>
+  <text x="112" y="982" class="txt med">$(( q_i*q_i + p_i*p_i + lambda_i ))</text>
+  <text x="1490" y="953" text-anchor="end" class="txt micro">HISTORICAL VARIANTS · ADDITIONS · SUBSTITUTIONS · SUBSCRIPTS</text>
+  <text x="1490" y="982" text-anchor="end" class="txt micro">MODEL: RESONANT OSCILLATOR / SYMPLECTIC FLOW + QWEN4-35B-A3B</text>
+  <text x="82" y="1040" class="txt micro">NEXUS / GAIA • CONCEPTUAL SCHEMATIC • NOT TO SCALE</text>
+  <text x="1518" y="1040" text-anchor="end" class="txt micro">X–Y PLANE + PROJECTED τ–σ AXES</text>
+</svg>''')
+        return "\n".join(parts)
+
+    def export(
+        self,
+        outdir: Path,
+        active_invariant: Optional[float] = None,
+        state_sha256: Optional[str] = None,
+    ) -> Dict[str, str]:
+        outdir.mkdir(parents=True, exist_ok=True)
+        svg_content = self.build_svg(
+            active_invariant=active_invariant,
+            state_sha256=state_sha256,
+        )
+        svg_path = outdir / "NEXUS_GAIA_PHASE_SPACE_BLUEPRINT.svg"
+        svg_path.write_text(svg_content, encoding="utf-8")
+
+        png_path = outdir / "NEXUS_GAIA_PHASE_SPACE_BLUEPRINT.png"
+        try:
+            import cairosvg
+            cairosvg.svg2png(
+                bytestring=svg_content.encode("utf-8"),
+                write_to=str(png_path),
+                output_width=self.W,
+                output_height=self.H,
+            )
+            status = "PNG and SVG created."
+        except Exception as exc:
+            status = f"SVG created; PNG renderer unavailable ({type(exc).__name__})."
+
+        return {
+            "status": status,
+            "svg": str(svg_path),
+            "png": str(png_path) if png_path.exists() else "",
+        }
+
+# ==============================================================================# 5. DISTRIBUTED vLLM + MOONCAKE KV-CACHE CLUSTER ORCHESTRATOR# ==============================================================================
+class MooncakeVLLMOrchestrator:
+    """
+    Synthesizes Mooncake standalone store configs, master RPC launch scripts,
+    FlashInfer kernel pre-compilation commands, vLLM inference commands (native & Docker),
+    cache-aware router invocations, and OpenAI-compatible inference queries.
+    """
+
+    def __init__(self, cfg: ClusterConfig):
+        self.cfg = cfg
+
+    def build_mooncake_configs(self) -> Tuple[Dict, Dict]:
+        """Generates client (GPU instance) and standalone-store (RAM node) JSON configs."""
+        vllm_node_cfg = {
+            "mode": "standalone-store",
+            "metadata_server": "P2PHANDSHAKE",
+            "master_server_address": f"{self.cfg.mooncake_master_ip}:{self.cfg.mooncake_master_port}",
+            "global_segment_size": 0,
+            "local_buffer_size": "4GB",
+            "protocol": "rdma",
+            "device_name": self.cfg.mooncake_device_name,
+            "enable_offload": False,
+        }
+        store_node_cfg = {
+            "mode": "standalone-store",
+            "metadata_server": "P2PHANDSHAKE",
+            "master_server_address": f"{self.cfg.mooncake_master_ip}:{self.cfg.mooncake_master_port}",
+            "global_segment_size": "500GB",
+            "local_buffer_size": "4GB",
+            "protocol": "rdma",
+            "device_name": self.cfg.mooncake_store_device_name,
+            "enable_offload": False,
+        }
+        return vllm_node_cfg, store_node_cfg
+
+    def write_configs(self, base_dir: Optional[Path] = None) -> Dict[str, str]:
+        """Writes Mooncake JSON configurations to disk (falls back to local ./mooncake_configs if /etc is read-only)."""
+        vllm_cfg, store_cfg = self.build_mooncake_configs()
+        vllm_path = Path(self.cfg.mooncake_config_path)
+        store_path = Path(self.cfg.mooncake_store_config_path)
+
+        if base_dir is not None:
+            vllm_path = base_dir / vllm_path.name
+            store_path = base_dir / store_path.name
+
+        try:
+            vllm_path.parent.mkdir(parents=True, exist_ok=True)
+            vllm_path.write_text(json.dumps(vllm_cfg, indent=2), encoding="utf-8")
+            store_path.write_text(json.dumps(store_cfg, indent=2), encoding="utf-8")
+        except PermissionError:
+            fallback = Path("./mooncake_configs")
+            fallback.mkdir(parents=True, exist_ok=True)
+            vllm_path = fallback / vllm_path.name
+            store_path = fallback / store_path.name
+            vllm_path.write_text(json.dumps(vllm_cfg, indent=2), encoding="utf-8")
+            store_path.write_text(json.dumps(store_cfg, indent=2), encoding="utf-8")
+
+        return {
+            "vllm_config": str(vllm_path),
+            "store_config": str(store_path),
+        }
+
+    def generate_launch_commands(self) -> Dict[str, str]:
+        """Produces exact CLI/Docker execution strings preserving all model & KV weights."""
+        spec_cfg = json.dumps({
+            "method": "mtp",
+            "num_speculative_tokens": self.cfg.num_speculative_tokens,
+            "index_share_for_mtp_iteration": True,
+        }, separators=(",", ":"))
+
+        kv_cfg = json.dumps({
+            "kv_connector": "MooncakeStoreConnector",
+            "kv_role": "kv_both",
+        }, separators=(",", ":"))
+
+        master_cmd = (
+            f"mooncake_master "
+            f"-rpc_port={self.cfg.mooncake_master_port} "
+            f"-rpc_thread_num={self.cfg.rpc_thread_num} "
+            f"-default_kv_lease_ttl={self.cfg.default_kv_lease_ttl} "
+            f"-eviction_high_watermark_ratio={self.cfg.eviction_high_watermark_ratio} "
+            f"-eviction_ratio={self.cfg.eviction_ratio} "
+            f"-logtostderr"
+        )
+
+        common_vllm_flags = (
+            f"{self.cfg.model_name} "
+            f"--trust-remote-code "
+            f"--enable-prefix-caching "
+            f"--tensor-parallel-size {self.cfg.tensor_parallel_size} "
+            f"--disable-flashinfer-autotune "
+            f"--kv-cache-dtype {self.cfg.kv_cache_dtype} "
+            f"--attention-config.indexer_kv_dtype {self.cfg.indexer_kv_dtype} "
+            f"--max-model-len auto "
+            f"--gpu-memory-utilization {self.cfg.gpu_memory_utilization} "
+            f"--max-num-seqs {self.cfg.max_num_seqs} "
+            f"--max-num-batched-tokens {self.cfg.max_num_batched_tokens} "
+            f"--enable-auto-tool-choice "
+            f"--tool-call-parser qwen4 "
+            f"--reasoning-parser qwen4 "
+            f"--speculative-config '{spec_cfg}' "
+            f"--language-model-only "
+            f"--kv-transfer-config '{kv_cfg}'"
+        )
+
+        native_serve_cmd = (
+            f"MOONCAKE_CONFIG_PATH={self.cfg.mooncake_config_path} "
+            f"PYTHONHASHSEED=0 "
+            f"vllm serve {common_vllm_flags}"
+        )
+
+        docker_serve_cmd = (
+            f"docker run --gpus all --privileged --ipc=host -p 8000:8000 "
+            f"-v ~/.cache/huggingface:/root/.cache/huggingface "
+            f"-v {self.cfg.mooncake_config_path}:{self.cfg.mooncake_config_path}:ro "
+            f"-e MOONCAKE_CONFIG_PATH={self.cfg.mooncake_config_path} "
+            f"-e PYTHONHASHSEED=0 "
+            f"{self.cfg.vllm_image} {common_vllm_flags}"
+        )
+
+        backends_str = " ".join(f"--backend-url {u}" for u in self.cfg.backend_urls)
+        router_cmd = (
+            f"vllm-router --policy cache_aware {backends_str} "
+            f"--host localhost --port {self.cfg.router_port} "
+            f"--cache-threshold {self.cfg.cache_threshold} "
+            f"--balance-abs-threshold {self.cfg.balance_abs_threshold} "
+            f"--balance-rel-threshold {self.cfg.balance_rel_threshold}"
+        )
+
+        return {
+            "install_transfer_engine": "uv pip install 'mooncake-transfer-engine>=0.3.10'",
+            "precompile_kernels": "flashinfer download-kernels",
+            "mooncake_master": master_cmd,
+            "vllm_native": native_serve_cmd,
+            "vllm_docker": docker_serve_cmd,
+            "vllm_router": router_cmd,
+        }
+
+    def query_endpoint(
+        self,
+        prompt: str = "Hello",
+        endpoint: str = "http://localhost:8000/v1/chat/completions",
+        max_tokens: int = 32,
+        timeout: float = 5.0,
+    ) -> Dict:
+        """Dispatches a chat completion request to vLLM or the cache-aware router."""
+        payload = {
+            "model": self.cfg.model_name,
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": max_tokens,
+        }
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return {"status": "ok", "response": json.loads(resp.read().decode("utf-8"))}
+        except (urllib.error.URLError, TimeoutError) as exc:
+            return {"status": "offline", "reason": str(exc), "endpoint": endpoint}
+
+# ==============================================================================# 6. UNIFIED PORTABLE EXECUTION ENTRYPOINT# ==============================================================================
+def run_unified_nexus_model(
+    output_dir: str = "/mnt/data",
+    live_inference: bool = False,
+    register_bashrc: bool = True,
+) -> Dict:
+    """
+    Executes the merged Nexus/Gaia Golden-Army-Cog State Activation,
+    Symplectic Engine, Blueprint Generator, and Mooncake/vLLM Orchestrator.
+    """
+    # Step 1: Activate NEXUS_CORE [GOLDEN-ARMY-COG] State & Ledger Receipt
+    nexus_core = NexusGoldenCore()
+    core_receipt = nexus_core.activate(register_bashrc=register_bashrc, print_report=True)
+
+    # Step 2: Evaluate Symplectic Phase-Space & Multi-Omni Sensor Telemetry
+    phase_engine = SymplecticPhaseEngine()
+    telemetry = phase_engine.sample_sensor_manifold(steps=720)
+    peak_invariant = max(item["invariant_H"] for item in telemetry)
+
+    # Step 3: Render Blueprint SVG/PNG stamped with H_0 & State SHA-256
+    out_path = Path(output_dir) if os.access("/mnt", os.W_OK) else Path("./nexus_output")
+    renderer = BlueprintRenderer(phase_engine)
+    render_artifacts = renderer.export(
+        out_path,
+        active_invariant=peak_invariant,
+        state_sha256=core_receipt["state_sha256"],
+    )
+
+    # Step 4: Materialize Mooncake Configs & vLLM/FlashInfer Cluster Commands
+    cluster_cfg = ClusterConfig()
+    orchestrator = MooncakeVLLMOrchestrator(cluster_cfg)
+    config_files = orchestrator.write_configs(base_dir=out_path / "mooncake")
+    commands = orchestrator.generate_launch_commands()
+
+    # Step 5: Optional Live Inference Probe
+    inference_result = {"status": "skipped", "note": "Set live_inference=True when cluster is online."}
+    if live_inference:
+        state_summary = (
+            f"Analyze symplectic invariant H = $(( q_i*q_i + p_i*p_i + lambda_i )) "
+            f"under NEXUS_CORE ({core_receipt['state_sha256'][:12]}) with peak manifold energy "
+            f"{peak_invariant:.2f} across {len(phase_engine.orbital_modes)} modes."
+        )
+        inference_result = orchestrator.query_endpoint(prompt=state_summary, max_tokens=64)
+
+    return {
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "nexus_core_integrity": core_receipt,
+        "symplectic_summary": {
+            "formula": "$(( q_i*q_i + p_i*p_i + lambda_i ))",
+            "orbital_modes": len(phase_engine.orbital_modes),
+            "sampled_states": len(telemetry),
+            "peak_invariant_H": peak_invariant,
+            "initial_state": telemetry[0],
+        },
+        "blueprint_artifacts": render_artifacts,
+        "mooncake_configs": config_files,
+        "cluster_commands": commands,
+        "inference_probe": inference_result,
+    }
+
+if __name__ == "__main__":
+    report = run_unified_nexus_model(
+        output_dir="/mnt/data",
+        live_inference=False,
+        register_bashrc=True,
+    )
+    print(json.dumps(report, indent=2))
+
+
+

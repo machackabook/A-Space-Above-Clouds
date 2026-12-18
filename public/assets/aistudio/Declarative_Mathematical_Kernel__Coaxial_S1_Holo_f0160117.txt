@@ -1,0 +1,1385 @@
+# Declarative Mathematical Kernel: Coaxial S1 Holonomy & Galois Stride
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Declarative Mathematical Kernel: Coaxial S1 Holonomy & Galois Stride</title>
+  <style>
+    :root {
+      --bg: #060910;
+      --panel: #0d1422;
+      --border: #1c2a44;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --magenta: #f43f5e;
+      --gold: #facc15;
+      --emerald: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    header h1 { font-size: 0.96rem; color: var(--cyan); font-weight: 600; }
+    .formula-bar {
+      font-family: 'Cambria Math', 'Times New Roman', serif;
+      font-size: 0.85rem;
+      color: var(--gold);
+      background: rgba(250, 204, 21, 0.08);
+      border: 1px solid rgba(250, 204, 21, 0.3);
+      padding: 3px 10px;
+      border-radius: 6px;
+    }
+    .grid-layout {
+      display: grid;
+      grid-template-columns: 1fr 445px;
+      flex: 1;
+    }
+    @media (max-width: 900px) { .grid-layout { grid-template-columns: 1fr; } }
+    .viewport {
+      position: relative;
+      min-height: 430px;
+      background: radial-gradient(circle at center, #0c1526 0%, #04070d 100%);
+    }
+    canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+    .hud {
+      position: absolute;
+      top: 10px; left: 10px;
+      background: rgba(6, 9, 16, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      line-height: 1.5;
+      pointer-events: none;
+    }
+    .sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .param-box {
+      background: rgba(6, 9, 16, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .param-box h2 {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .param-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.76rem;
+      font-family: monospace;
+    }
+    input[type="range"], select, input[type="text"], input[type="number"], textarea {
+      background: #09101d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-family: monospace;
+      font-size: 0.75rem;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 50px;
+      margin-bottom: 6px;
+      line-height: 1.35;
+    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .btn-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 4px; }
+    .tab-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 6px; }
+    button {
+      background: #152238;
+      color: var(--text);
+      border: 1px solid #283c63;
+      border-radius: 5px;
+      padding: 7px 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--cyan); background: #1d2f4d; }
+    button.azazel-run {
+      width: 100%;
+      margin-top: 6px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.2), rgba(250, 204, 21, 0.2));
+      border-color: var(--gold);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.azazel-run:hover {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.32), rgba(250, 204, 21, 0.32));
+    }
+    button.active-tab {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--cyan);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.copy-btn {
+      padding: 3px 8px;
+      font-size: 0.68rem;
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: var(--emerald);
+    }
+    pre.tensor-out, pre.module-out {
+      background: #04070d;
+      border: 1px solid #162238;
+      border-radius: 5px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 0.71rem;
+      line-height: 1.4;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 165px;
+      overflow-y: auto;
+    }
+    pre.module-out {
+      max-height: 220px;
+      white-space: pre;
+      word-break: normal;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AZAZEL::SEQUENTIAL — Staged Manifest &amp; Coaxial S¹ Holonomy</h1>
+    <div class="formula-bar">
+      R(θ)² = R(2θ) = exp(2θJ) &nbsp;|&nbsp; PROOF_GATE (No Silent Clamping) → STAGING → SHA-256 MANIFEST PROMOTION
+    </div>
+  </header>
+
+  <div class="grid-layout">
+    <div class="viewport">
+      <canvas id="glCanvas"></canvas>
+      <div class="hud">
+        <div><strong style="color:#38bdf8;">● Lane +1 (Forward):</strong> exp(+θ_k J)</div>
+        <div><strong style="color:#f43f5e;">● Lane -1 (Reverse):</strong> exp(-θ_k J + πJ)</div>
+        <div><strong style="color:#facc15;">● Format Switch (‖Δx‖ &lt; ε):</strong> 16→12-bit ZWJ Mode</div>
+        <div><strong style="color:#34d399;">— Burst Erasure Bridge:</strong> RS Vandermonde Recovery</div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="param-box">
+        <h2>1. Lie Algebra &amp; Manifold Parameters (ACTIVE MANIFEST)</h2>
+        <div class="param-row">
+          <span>N (Lattice Steps):</span>
+          <input type="number" id="pSteps" value="32" min="8" max="128" style="width:70px;" />
+        </div>
+        <div class="param-row">
+          <span>p (Helix Twist Pitch):</span>
+          <input type="range" id="pPitch" min="0.5" max="4.0" step="0.1" value="1.5" style="width:120px;" />
+        </div>
+        <div class="param-row">
+          <span>σ (Lane Parity ±1):</span>
+          <select id="pParity">
+            <option value="1">+1 (Nominal Rail Order)</option>
+            <option value="-1">-1 (Midflight Swapped Rails)</option>
+          </select>
+        </div>
+        <div class="param-row">
+          <span>ε (Switch Threshold):</span>
+          <input type="number" id="pEps" value="0.28" step="0.02" min="0.05" max="1.0" style="width:70px;" />
+        </div>
+      </div>
+
+      <div class="param-box">
+        <h2>2. Galois Burst Erasure &amp; Bijective Script Map</h2>
+        <div class="param-row">
+          <span>Script Basis Σ₆₄:</span>
+          <select id="pScript">
+            <option value="0">Base64 ASCII (0x41..0x5F)</option>
+            <option value="913">Greek Math (U+0391..U+03D0)</option>
+            <option value="1040">Cyrillic ISO (U+0410..U+044F)</option>
+            <option value="12032">CJK Kangxi (U+2F00..U+2F3F)</option>
+          </select>
+        </div>
+        <div class="param-row">
+          <span>Seed Key K₀:</span>
+          <input type="text" id="pKey" value="so2_wilson" style="width:130px;" />
+        </div>
+        <div class="btn-row">
+          <button id="btnBurst">Inject 2-Step Burst Erasure</button>
+          <button id="btnSolve">Evaluate Tensor &amp; Export</button>
+        </div>
+      </div>
+
+      <div class="param-box">
+        <h2>
+          <span>3. AZAZEL::SEQUENTIAL &amp; Staged Junction</span>
+          <span id="detectedBadge" style="color:var(--emerald);font-size:0.68rem;">PROOF_GATE: READY</span>
+        </h2>
+        <textarea id="junctionInput" placeholder="Paste JSON, URL-Safe Base64, 44B Stride, ZWJ Crypt, or LaTeX \so2_params..."></textarea>
+        <div class="param-row">
+          <span>Target Junction Output:</span>
+          <select id="junctionTarget" style="width:185px;">
+            <option value="ALL_JUNCTION">All-to-All Junction Matrix</option>
+            <option value="JSON">Canonical JSON (MATH_PARAMS)</option>
+            <option value="BASE64_STRIDE">44B Stride URL-Safe Base64</option>
+            <option value="ZWJ_CRYPT">16→12b ZWJ Crypt Stream</option>
+            <option value="LATEX">LaTeX \so2_params Block</option>
+          </select>
+        </div>
+        <div class="btn-row-3">
+          <button id="btnPipeJunction">Pipe &amp; Dedupe</button>
+          <button id="btnSeq0">SEQ²[0] N² mod 129</button>
+          <button id="btnSeq1">SEQ²[1] R(2Φ_W)</button>
+        </div>
+        <div class="btn-row-3">
+          <button id="btnSeqCompose">SEQ² ∘ SEQ²</button>
+          <button id="btnSeqVerify">SEQ².verify</button>
+          <button id="btnFeedParams">Stage &amp; Promote</button>
+        </div>
+        <button class="azazel-run" id="btnAzazelFull">Run Staged AZAZEL::SEQUENTIAL → SHA-256 NEXUS Receipt</button>
+      </div>
+
+      <div class="param-box">
+        <h2>
+          <span>4. Staged Manifest Telemetry &amp; NEXUS SHA-256 Chain</span>
+          <span id="nexusCountBadge" style="color:var(--gold);font-size:0.68rem;">RECEIPTS: 0</span>
+        </h2>
+        <pre class="tensor-out" id="outLog"></pre>
+      </div>
+
+      <div class="param-box">
+        <h2>
+          <span>5. Active Generation Manifest Artifacts</span>
+          <button class="copy-btn" id="btnCopyModule">Copy Active File</button>
+        </h2>
+        <div class="tab-row">
+          <button class="active-tab" data-tab="ts">azazelEngine.ts</button>
+          <button data-tab="json">params.json</button>
+          <button data-tab="mjs">kernel.mjs</button>
+          <button data-tab="py">kernel.py</button>
+        </div>
+        <pre class="module-out" id="moduleCodeView"></pre>
+      </div>
+    </div>
+  </div>
+
+<script>
+const MATH_PARAMS = {
+  N: 32,
+  pitch: 1.5,
+  sigma: 1,
+  epsilon: 0.28,
+  wilsonPhi: Math.PI / 4,
+  polyGF: 0x11d,
+  zwjCodePoint: 0x200d,
+  magic16: 0x5331,
+  strideBytes: 44,
+  scriptOffset: 0,
+  seedKey: "so2_wilson",
+  erasedIndices: new Set(),
+};
+
+const GF = (() => {
+  const exp = new Uint8Array(512), log = new Uint8Array(256);
+  for (let i = 0, x = 1; i < 255; i++) {
+    exp[i] = x; log[x] = i;
+    x = (x << 1) ^ (x & 0x80 ? MATH_PARAMS.polyGF : 0);
+  }
+  for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];
+  return {
+    exp, log,
+    mul: (a, b) => (a && b ? exp[log[a] + log[b]] : 0),
+    inv: (a) => exp[255 - log[a]],
+  };
+})();
+
+const ALGEBRA = {
+  expSO2: (theta) => [Math.cos(theta), Math.sin(theta)],
+
+  // Explicit 2x2 SO(2) rotation matrix R(theta) = exp(theta * J)
+  so2Matrix: (theta) => {
+    const c = Math.cos(theta), s = Math.sin(theta);
+    return [
+      [c, -s],
+      [s, c],
+    ];
+  },
+
+  // Verify R^T * R = I_2 and det(R) = 1
+  verifySO2GroupElement: (theta, tol = 1e-12) => {
+    const [[r00, r01], [r10, r11]] = ALGEBRA.so2Matrix(theta);
+    const det = r00 * r11 - r01 * r10;
+    const rt_r_00 = r00 * r00 + r10 * r10;
+    const rt_r_01 = r00 * r01 + r10 * r11;
+    const rt_r_11 = r01 * r01 + r11 * r11;
+    const orthogonal =
+      Math.abs(rt_r_00 - 1.0) < tol &&
+      Math.abs(rt_r_11 - 1.0) < tol &&
+      Math.abs(rt_r_01) < tol;
+    const special = Math.abs(det - 1.0) < tol;
+    return { valid: orthogonal && special, det, orthogonal, special };
+  },
+
+  manifoldNode: (k, P) => {
+    const u = k / P.N;
+    const z = -1 + 2 * u;
+    const thetaPos = (2 * Math.PI * P.pitch + P.wilsonPhi) * u;
+    const thetaNeg = -thetaPos + Math.PI;
+    const [ax, ay] = ALGEBRA.expSO2(P.sigma > 0 ? thetaPos : thetaNeg);
+    const [bx, by] = ALGEBRA.expSO2(P.sigma > 0 ? thetaNeg : thetaPos);
+    const dist = Math.hypot(ax - bx, ay - by);
+    return {
+      k, z, thetaPos, thetaNeg,
+      laneA: [ax, z, ay],
+      laneB: [bx, z, by],
+      modeSwitch: dist < P.epsilon,
+      erased: P.erasedIndices.has(k),
+    };
+  },
+
+  rsSyndrome: (bytes) => {
+    let s0 = 0, s1 = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      s0 ^= bytes[i];
+      s1 = GF.mul(s1, 0x02) ^ bytes[i];
+    }
+    return [s0, s1];
+  },
+
+  rsSolveBurst2: (corrupted, [s0Target, s1Target], i1, i2) => {
+    const out = new Uint8Array(corrupted);
+    out[i1] = 0;
+    if (i2 !== undefined) out[i2] = 0;
+    const [s0Cur, s1Cur] = ALGEBRA.rsSyndrome(out);
+    const d0 = s0Target ^ s0Cur;
+    const d1 = s1Target ^ s1Cur;
+
+    if (i2 === undefined) {
+      out[i1] = d0;
+      return out;
+    }
+    const n = out.length;
+    const w1 = GF.exp[(n - 1 - i1) % 255];
+    const w2 = GF.exp[(n - 1 - i2) % 255];
+    const e2 = GF.mul(d1 ^ GF.mul(w1, d0), GF.inv(w1 ^ w2));
+    const e1 = d0 ^ e2;
+    out[i1] = e1;
+    out[i2] = e2;
+    return out;
+  },
+
+  cryptTranslatencode: (bytes, keyStr, scriptOffset) => {
+    const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const mapChar = (idx6) =>
+      scriptOffset === 0 ? B64[idx6] : String.fromCodePoint(scriptOffset + idx6);
+    const zwj = String.fromCodePoint(MATH_PARAMS.zwjCodePoint);
+    const keyBytes = new TextEncoder().encode(keyStr || "k0");
+
+    let encoded = "";
+    const nonces = [];
+    for (let i = 0; i < bytes.length; i += 2) {
+      const w16 = (bytes[i] << 8) | (bytes[i + 1] || 0);
+      const kByte = keyBytes[(i >> 1) % keyBytes.length];
+      const mask16 = (kByte << 8) | (kByte ^ 0xa5);
+      const cipher16 = w16 ^ mask16;
+      const h12 = (cipher16 >>> 4) & 0x0fff;
+      const n4 = cipher16 & 0x000f;
+      nonces.push(n4);
+
+      encoded +=
+        mapChar((h12 >>> 6) & 0x3f) + zwj +
+        mapChar(h12 & 0x3f) + zwj +
+        mapChar(n4 | ((kByte & 0x03) << 4));
+    }
+    return { encoded, nonces, byteLen: bytes.length };
+  },
+
+  inverseCryptSplit: (encodedStr, keyStr, scriptOffset, byteLen) => {
+    const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const invIdx = (ch) =>
+      scriptOffset === 0 ? B64.indexOf(ch) : ch.codePointAt(0) - scriptOffset;
+    const zwj = String.fromCodePoint(MATH_PARAMS.zwjCodePoint);
+    const keyBytes = new TextEncoder().encode(keyStr || "k0");
+
+    const parts = encodedStr.split(zwj);
+    const rawOut = [];
+    for (let t = 0; t + 2 < parts.length; t += 3) {
+      const a = invIdx(parts[t]);
+      const b = invIdx(parts[t + 1]);
+      const c = invIdx(parts[t + 2]);
+      const cipher16 = (a << 10) | (b << 4) | (c & 0x0f);
+      const kByte = keyBytes[(t / 3) % keyBytes.length];
+      const w16 = cipher16 ^ ((kByte << 8) | (kByte ^ 0xa5));
+      rawOut.push((w16 >>> 8) & 0xff, w16 & 0xff);
+    }
+    return new Uint8Array(rawOut.slice(0, byteLen));
+  },
+};
+
+/**
+ * ============================================================================
+ * CANONICAL SERIALIZATION + SHA-256 CRYPTOGRAPHIC HASHING
+ * ============================================================================
+ */
+function canonicalStringify(value) {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return "[" + value.map((item) => canonicalStringify(item)).join(",") + "]";
+  }
+  const keys = Object.keys(value).sort();
+  return (
+    "{" +
+    keys.map((k) => JSON.stringify(k) + ":" + canonicalStringify(value[k])).join(",") +
+    "}"
+  );
+}
+
+async function sha256Hex(canonicalStr) {
+  const bytes = new TextEncoder().encode(canonicalStr);
+  if (window.crypto && window.crypto.subtle) {
+    const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  // Deterministic fallback if SubtleCrypto is unavailable in non-HTTPS contexts
+  let h = 0x811c9dc5 >>> 0;
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= bytes[i];
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(64, "0");
+}
+
+/**
+ * ============================================================================
+ * NEXUS APPEND-ONLY RECEIPT LEDGER (PRIVATE CLOSURE + SHA-256 CHAIN)
+ * Encapsulates history inside a non-exported closure array so external callers
+ * cannot mutate, truncate, or splice committed receipts.
+ * ============================================================================
+ */
+const NEXUS_LEDGER = (() => {
+  const _chain = [];
+  const GENESIS_HASH = "0".repeat(64);
+
+  return {
+    get length() {
+      return _chain.length;
+    },
+    getLatest: () => (_chain.length ? structuredClone(_chain[_chain.length - 1]) : null),
+    getAll: () => structuredClone(_chain),
+    verifyChainIntegrity: async () => {
+      for (let i = 0; i < _chain.length; i++) {
+        const rec = _chain[i];
+        const expectedPrev = i === 0 ? GENESIS_HASH : _chain[i - 1].receiptHash;
+        if (rec.prevHash !== expectedPrev) return false;
+        const { receiptHash, ...unsignedBody } = rec;
+        const recomputed = await sha256Hex(canonicalStringify(unsignedBody));
+        if (recomputed !== receiptHash) return false;
+      }
+      return true;
+    },
+    appendReceipt: async (stageTrace, manifest) => {
+      const index = _chain.length;
+      const prevHash = index === 0 ? GENESIS_HASH : _chain[index - 1].receiptHash;
+      const timestamp = new Date().toISOString();
+      const unsignedBody = {
+        index,
+        timestamp,
+        prevHash,
+        pipeline: "AZAZEL::SEQUENTIAL -> STAGING -> SHA256_VERIFY -> ATOMIC_PROMOTE -> NEXUS",
+        generationId: manifest.generationId,
+        sharedStateHash: manifest.sharedStateHash,
+        stageTrace,
+        promotedState: manifest.state,
+      };
+      const receiptHash = await sha256Hex(canonicalStringify(unsignedBody));
+      const sealedRecord = {
+        receiptId: `NX-${String(index).padStart(4, "0")}-${receiptHash.slice(0, 12).toUpperCase()}`,
+        ...unsignedBody,
+        receiptHash,
+      };
+      _chain.push(sealedRecord);
+      document.getElementById("nexusCountBadge").textContent = `RECEIPTS: ${_chain.length}`;
+      return structuredClone(sealedRecord);
+    },
+  };
+})();
+
+/**
+ * ============================================================================
+ * STAGED GENERATION & ATOMIC MANIFEST MANAGER
+ * Builds WebGL + JSON + MJS + PY in an isolated staging generation, verifies
+ * shared state hash consistency, and atomically swaps the active manifest.
+ * ============================================================================
+ */
+let ACTIVE_MANIFEST = null;
+
+async function buildStagedGeneration(candidateState) {
+  const canonicalState = {
+    N: candidateState.N,
+    pitch: candidateState.pitch,
+    sigma: candidateState.sigma,
+    epsilon: candidateState.epsilon,
+    wilsonPhi: Number(candidateState.wilsonPhi.toFixed(8)),
+    polyGF: candidateState.polyGF,
+    zwjCodePoint: candidateState.zwjCodePoint,
+    magic16: candidateState.magic16,
+    strideBytes: candidateState.strideBytes,
+    scriptOffset: candidateState.scriptOffset,
+    seedKey: candidateState.seedKey,
+    erasedIndices: Array.from(candidateState.erasedIndices || []),
+  };
+
+  const sharedStateHash = await sha256Hex(canonicalStringify(canonicalState));
+  const generationId = `GEN-${sharedStateHash.slice(0, 12).toUpperCase()}`;
+
+  // 1. WebGL staged node tensor
+  const webglNodes = Array.from({ length: canonicalState.N }, (_, k) =>
+    ALGEBRA.manifoldNode(k, { ...canonicalState, erasedIndices: new Set(canonicalState.erasedIndices) })
+  );
+
+  // 2. Canonical JSON artifact
+  const jsonArtifact = JSON.stringify(
+    { generationId, sharedStateHash, ...canonicalState },
+    null,
+    2
+  );
+
+  // 3. TypeScript Nexus Engine artifact (utils/azazelSequentialEngine.ts)
+  const tsArtifact = [
+    `// utils/azazelSequentialEngine.ts — Generation ${generationId}`,
+    `// Shared State SHA-256: ${sharedStateHash}`,
+    `export interface AzazelState {`,
+    `  N: number; pitch: number; sigma: 1 | -1; epsilon: number;`,
+    `  wilsonPhi: number; strideBytes: number; magic16: number;`,
+    `}`,
+    `export function discreteLineage(s: AzazelState): AzazelState {`,
+    `  // Raw modular residue — NO silent clamping; invalid values fail PROOF_GATE`,
+    `  return { ...s, N: (s.N * s.N) % 129 };`,
+    `}`,
+    `export function phaseHolonomy(s: AzazelState): AzazelState {`,
+    `  // SO(2) group squaring: R(Phi_W)^2 = R(2 * Phi_W) mod 2*pi`,
+    `  const twoPi = 2 * Math.PI;`,
+    `  const phi2 = (((2 * s.wilsonPhi) % twoPi) + twoPi) % twoPi;`,
+    `  return { ...s, pitch: Number((2 * s.pitch).toFixed(4)), wilsonPhi: Number(phi2.toFixed(8)) };`,
+    `}`,
+    `export function verifySO2Group(theta: number, tol = 1e-12): boolean {`,
+    `  const c = Math.cos(theta), s = Math.sin(theta);`,
+    `  return Math.abs(c * c + s * s - 1) < tol; // det(R)=1 & R^T R = I`,
+    `}`
+  ].join("\n");
+
+  // 4. ES Module artifact (so2MathKernel.mjs)
+  const mjsArtifact = [
+    `// so2MathKernel.mjs — Generation ${generationId}`,
+    `export const GENERATION_HASH = "${sharedStateHash}";`,
+    `export const ACTIVE_PARAMS = ${JSON.stringify(canonicalState)};`,
+    `export const stepDiscreteLineage = (s) => ({ ...s, N: (s.N * s.N) % 129 });`,
+    `export const stepPhaseHolonomy = (s) => ({`,
+    `  ...s,`,
+    `  pitch: Number((2 * s.pitch).toFixed(4)),`,
+    `  wilsonPhi: Number((((2 * s.wilsonPhi) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)).toFixed(8)),`,
+    `});`,
+  ].join("\n");
+
+  // 5. Python NumPy mirror artifact (so2_math_kernel.py)
+  const pyArtifact = [
+    `# so2_math_kernel.py — Generation ${generationId}`,
+    `import numpy as np`,
+    `GENERATION_HASH = "${sharedStateHash}"`,
+    `ACTIVE_PARAMS = ${JSON.stringify(canonicalState)}`,
+    `def discrete_lineage(s: dict) -> dict:`,
+    `    return {**s, "N": (s["N"] ** 2) % 129}`,
+    `def phase_holonomy(s: dict) -> dict:`,
+    `    return {**s, "pitch": round(2.0 * s["pitch"], 4), "wilsonPhi": round((2.0 * s["wilsonPhi"]) % (2.0 * np.pi), 8)}`,
+  ].join("\n");
+
+  // Verify shared state hash across all staged artifacts before promotion
+  const hashJson = await sha256Hex(canonicalStringify(JSON.parse(jsonArtifact)));
+  const embeddedMatch =
+    tsArtifact.includes(sharedStateHash) &&
+    mjsArtifact.includes(sharedStateHash) &&
+    pyArtifact.includes(sharedStateHash) &&
+    webglNodes.length === canonicalState.N;
+
+  return {
+    generationId,
+    sharedStateHash,
+    hashVerified: embeddedMatch && hashJson.length === 64,
+    state: canonicalState,
+    artifacts: {
+      webglNodes,
+      ts: tsArtifact,
+      json: jsonArtifact,
+      mjs: mjsArtifact,
+      py: pyArtifact,
+    },
+  };
+}
+
+/**
+ * ============================================================================
+ * AZAZEL::SEQUENTIAL FORMAL OPERATOR ALGEBRA (WITH THREE SAFEGUARDS)
+ * 1. Discrete-domain safety: N^2 mod 129 does NOT silently clamp; invalid
+ *    values (0 or outside [8, 128]) are caught and rejected by PROOF_GATE.
+ * 2. Group correctness: R(Phi_W)^2 = R(2 * Phi_W) mod 2*pi, verifying
+ *    R^T * R = I and det(R) = 1.
+ * 3. Ledger correctness: Private closure + canonical SHA-256 chain.
+ * ============================================================================
+ */
+const SEQ2 = Object.assign(
+  function applySEQ2(midstate) {
+    return SEQ2[1](SEQ2[0](midstate));
+  },
+  {
+    0: (midstate) => {
+      // SAFEGUARD 1: Exact modular residue N^2 mod 129 — NO silent clamping
+      const rawNSq = (midstate.N * midstate.N) % 129;
+      return {
+        ...midstate,
+        N: rawNSq,
+        lineageStep: (midstate.lineageStep || 0) + 1,
+        lastOp: "SEQ²[0] (DISCRETE_LINEAGE: N² mod 129, un-clamped)",
+      };
+    },
+    1: (midstate) => {
+      // SAFEGUARD 2: Exact SO(2) group squaring R(Phi_W)^2 = R(2 * Phi_W) mod 2*pi
+      const twoPi = 2 * Math.PI;
+      const phiDoubled = Number((((2 * midstate.wilsonPhi) % twoPi) + twoPi) % twoPi).toFixed(8);
+      const pitchDoubled = Number((2 * midstate.pitch).toFixed(4));
+      return {
+        ...midstate,
+        pitch: pitchDoubled,
+        wilsonPhi: Number(phiDoubled),
+        lastOp: "SEQ²[1] (PHASE_HOLONOMY: R(Φ_W)² = R(2Φ_W))",
+      };
+    },
+    compose: (otherOp = SEQ2) => (midstate) => {
+      const composed = SEQ2(otherOp(midstate));
+      return {
+        ...composed,
+        lastOp: "SEQ² ∘ SEQ² (COMPOSITION_ENGINE)",
+      };
+    },
+    verify: (candidateState) => {
+      const s = candidateState || lastJunctionMidstate || { ...MATH_PARAMS };
+      // Strict domain check — catches N = 0 or out-of-range residues from N^2 mod 129
+      const validN = Number.isInteger(s.N) && s.N >= 8 && s.N <= 128;
+      const validPitch = Number.isFinite(s.pitch) && s.pitch >= 0.5 && s.pitch <= 4.0;
+      const validSigma = s.sigma === 1 || s.sigma === -1;
+      const validPhi = Number.isFinite(s.wilsonPhi) && s.wilsonPhi >= 0 && s.wilsonPhi < 2 * Math.PI;
+      const so2Check = ALGEBRA.verifySO2GroupElement(s.wilsonPhi);
+      const strideAligned = s.strideBytes === 44 && s.magic16 === 0x5331;
+      const passed =
+        validN && validPitch && validSigma && validPhi && so2Check.valid && strideAligned;
+
+      return {
+        passed,
+        gate: "AZAZEL::PROOF_GATE",
+        actionOnFail: "REJECT / RESTORE PRIOR MANIFEST",
+        invariants: {
+          "N ∈ [8,128] (no silent clamp)": `${validN} (N=${s.N})`,
+          "p ∈ [0.5,4.0]": `${validPitch} (p=${s.pitch})`,
+          "σ ∈ {-1,+1}": validSigma,
+          "Φ_W ∈ [0,2π)": `${validPhi} (Φ_W=${s.wilsonPhi})`,
+          "R^T R = I & det(R) = 1": `${so2Check.valid} (det=${so2Check.det.toFixed(6)})`,
+          "Stride=44B (0x5331)": strideAligned,
+        },
+        state: s,
+      };
+    },
+    commit: async (candidateState, stageTrace = ["MANUAL_STAGE_PROMOTE"]) => {
+      const priorSnapshot = {
+        N: MATH_PARAMS.N,
+        pitch: MATH_PARAMS.pitch,
+        sigma: MATH_PARAMS.sigma,
+        epsilon: MATH_PARAMS.epsilon,
+        wilsonPhi: MATH_PARAMS.wilsonPhi,
+        polyGF: MATH_PARAMS.polyGF,
+        zwjCodePoint: MATH_PARAMS.zwjCodePoint,
+        magic16: MATH_PARAMS.magic16,
+        strideBytes: MATH_PARAMS.strideBytes,
+        scriptOffset: MATH_PARAMS.scriptOffset,
+        seedKey: MATH_PARAMS.seedKey,
+        erasedIndices: Array.from(MATH_PARAMS.erasedIndices),
+      };
+
+      // 1. PROOF_GATE check
+      const check = SEQ2.verify(candidateState);
+      if (!check.passed) {
+        lastJunctionMidstate = { ...priorSnapshot };
+        return {
+          ...check,
+          committed: false,
+          preservedPriorState: priorSnapshot,
+          receipt: null,
+        };
+      }
+
+      // 2. STAGING_GENERATION + SHARED STATE HASH VERIFICATION
+      const staged = await buildStagedGeneration(check.state);
+      if (!staged.hashVerified) {
+        lastJunctionMidstate = { ...priorSnapshot };
+        return {
+          ...check,
+          committed: false,
+          error: "STAGING_SHARED_HASH_MISMATCH",
+          preservedPriorState: priorSnapshot,
+          receipt: null,
+        };
+      }
+
+      // 3. ATOMIC ACTIVE-MANIFEST PROMOTION
+      ACTIVE_MANIFEST = staged;
+      const m = staged.state;
+      MATH_PARAMS.N = m.N;
+      MATH_PARAMS.pitch = m.pitch;
+      MATH_PARAMS.sigma = m.sigma;
+      MATH_PARAMS.epsilon = m.epsilon;
+      MATH_PARAMS.wilsonPhi = m.wilsonPhi;
+      MATH_PARAMS.scriptOffset = m.scriptOffset;
+      MATH_PARAMS.seedKey = m.seedKey;
+
+      document.getElementById("pSteps").value = MATH_PARAMS.N;
+      document.getElementById("pPitch").value = MATH_PARAMS.pitch;
+      document.getElementById("pParity").value = String(MATH_PARAMS.sigma);
+      document.getElementById("pEps").value = MATH_PARAMS.epsilon;
+      document.getElementById("pScript").value = String(MATH_PARAMS.scriptOffset);
+      document.getElementById("pKey").value = MATH_PARAMS.seedKey;
+
+      lastJunctionMidstate = { ...m };
+      evaluateSystemTensor(true);
+
+      // 4. NEXUS APPEND-ONLY SHA-256 RECEIPT
+      const receipt = await NEXUS_LEDGER.appendReceipt(stageTrace, staged);
+      return {
+        ...check,
+        committed: true,
+        manifest: staged,
+        receipt,
+      };
+    },
+    runSequentialPipeline: async (rawInput = "") => {
+      const { detectedFormat, midstate, dedupeRemoved } = JUNCTION_ROUTER.ingestToMidstate(rawInput);
+      const s0 = SEQ2[0](midstate);
+      const s1 = SEQ2[1](s0);
+      const sComp = SEQ2.compose(SEQ2)(s1);
+      const trace = [
+        `INGEST(${detectedFormat}, dedupe=${dedupeRemoved})`,
+        `DISCRETE_LINEAGE(N=${midstate.N}→${s0.N})`,
+        `PHASE_HOLONOMY(Φ_W=${s0.wilsonPhi.toFixed(4)}→${s1.wilsonPhi.toFixed(4)})`,
+        `COMPOSITION_ENGINE(N=${sComp.N}, p=${sComp.pitch}, Φ_W=${sComp.wilsonPhi.toFixed(4)})`,
+        `PROOF_GATE`,
+        `STAGING_GENERATION → SHA256_VERIFY → ATOMIC_MANIFEST_PROMOTE`,
+      ];
+      return SEQ2.commit(sComp, trace);
+    },
+  }
+);
+
+/**
+ * ============================================================================
+ * BIDIRECTIONAL MIDSTATE JUNCTION CLUSTER
+ * ============================================================================
+ */
+const JUNCTION_ROUTER = {
+  delimiterDivisorDedupe: (rawStr) => {
+    const zwj = String.fromCodePoint(MATH_PARAMS.zwjCodePoint);
+    const divisorRegex = new RegExp(`[\\r\\n\\|\\;\\,\\s${zwj}]+`, "g");
+    const tokens = String(rawStr).split(divisorRegex).filter(Boolean);
+    const seen = new Set();
+    const unique = [];
+    for (const tok of tokens) {
+      const canonical = tok.trim();
+      if (!seen.has(canonical)) {
+        seen.add(canonical);
+        unique.push(canonical);
+      }
+    }
+    return {
+      uniqueTokens: unique,
+      removedCount: Math.max(0, tokens.length - unique.length),
+      joined: unique.join(""),
+    };
+  },
+
+  ingestToMidstate: (rawInput) => {
+    const trimmed = String(rawInput).trim();
+    const zwj = String.fromCodePoint(MATH_PARAMS.zwjCodePoint);
+    let detectedFormat = "CURRENT_ACTIVE_MANIFEST";
+    let midstate = {
+      N: MATH_PARAMS.N,
+      pitch: MATH_PARAMS.pitch,
+      sigma: MATH_PARAMS.sigma,
+      epsilon: MATH_PARAMS.epsilon,
+      wilsonPhi: MATH_PARAMS.wilsonPhi,
+      polyGF: MATH_PARAMS.polyGF,
+      zwjCodePoint: MATH_PARAMS.zwjCodePoint,
+      magic16: MATH_PARAMS.magic16,
+      strideBytes: MATH_PARAMS.strideBytes,
+      scriptOffset: MATH_PARAMS.scriptOffset,
+      seedKey: MATH_PARAMS.seedKey,
+      erasedIndices: Array.from(MATH_PARAMS.erasedIndices),
+    };
+
+    if (!trimmed) {
+      return { detectedFormat, midstate, dedupeRemoved: 0 };
+    }
+
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        detectedFormat = "JSON_MATH_PARAMS";
+        midstate = { ...midstate, ...parsed };
+        if (Array.isArray(parsed.erasedIndices)) {
+          midstate.erasedIndices = Array.from(new Set(parsed.erasedIndices));
+        }
+        return { detectedFormat, midstate, dedupeRemoved: 0 };
+      } catch (_) {}
+    }
+
+    if (trimmed.includes("\\") && (trimmed.includes("so2") || trimmed.includes("theta"))) {
+      detectedFormat = "LATEX_SYMBOLIC_BLOCK";
+      const nMatch = trimmed.match(/N\s*=\s*(\d+)/);
+      const pMatch = trimmed.match(/p\s*=\s*([0-9.]+)/);
+      const sMatch = trimmed.match(/\\sigma\s*=\s*(-?1)/);
+      const eMatch = trimmed.match(/\\varepsilon\s*=\s*([0-9.]+)/);
+      if (nMatch) midstate.N = parseInt(nMatch[1], 10);
+      if (pMatch) midstate.pitch = parseFloat(pMatch[1]);
+      if (sMatch) midstate.sigma = parseInt(sMatch[1], 10);
+      if (eMatch) midstate.epsilon = parseFloat(eMatch[1]);
+      return { detectedFormat, midstate, dedupeRemoved: 0 };
+    }
+
+    if (trimmed.includes(zwj)) {
+      detectedFormat = "ZWJ_16_TO_12_CRYPT";
+      const firstChar = Array.from(trimmed)[0];
+      const cp = firstChar ? firstChar.codePointAt(0) : 65;
+      const inferredOffset = cp >= 12032 ? 12032 : cp >= 1040 ? 1040 : cp >= 913 ? 913 : 0;
+      const decodedBytes = ALGEBRA.inverseCryptSplit(trimmed, midstate.seedKey, inferredOffset, 30);
+      if (decodedBytes.length >= 2) {
+        const dv = new DataView(decodedBytes.buffer);
+        const recoveredPhi = dv.getFloat32(26, false);
+        if (Number.isFinite(recoveredPhi) && Math.abs(recoveredPhi) < 10) {
+          midstate.wilsonPhi = Number(recoveredPhi.toFixed(8));
+        }
+        midstate.scriptOffset = inferredOffset;
+      }
+      const dedupeInfo = JUNCTION_ROUTER.delimiterDivisorDedupe(trimmed);
+      return { detectedFormat, midstate, dedupeRemoved: dedupeInfo.removedCount };
+    }
+
+    const dedupeInfo = JUNCTION_ROUTER.delimiterDivisorDedupe(trimmed);
+    const cleanB64 = dedupeInfo.joined.replace(/[^A-Za-z0-9\-_]/g, "");
+    if (cleanB64.length >= 16) {
+      detectedFormat = "STRIDE_44B_BASE64";
+      try {
+        const norm = cleanB64.replace(/-/g, "+").replace(/_/g, "/");
+        const pad = norm.slice(0, norm.length - (norm.length % 4));
+        const bin = atob(pad);
+        if (bin.length >= 16 && bin.charCodeAt(0) === 0x53 && bin.charCodeAt(1) === 0x31) {
+          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+          const dv = new DataView(bytes.buffer);
+          const phi = dv.getFloat32(7 + 26, false);
+          if (Number.isFinite(phi)) midstate.wilsonPhi = Number(phi.toFixed(8));
+        }
+      } catch (_) {}
+      return { detectedFormat, midstate, dedupeRemoved: dedupeInfo.removedCount };
+    }
+
+    return { detectedFormat: "RAW_FALLBACK_MIDSTATE", midstate, dedupeRemoved: dedupeInfo.removedCount };
+  },
+
+  emitFromMidstate: (midstate) => {
+    const vecBuf = new ArrayBuffer(30);
+    const dv = new DataView(vecBuf);
+    dv.setUint16(0, 0x0100, false);
+    dv.setFloat32(2, midstate.pitch, false);
+    dv.setFloat32(6, Math.cos(midstate.wilsonPhi), false);
+    dv.setFloat32(10, Math.sin(midstate.wilsonPhi), false);
+    dv.setFloat32(14, midstate.sigma, false);
+    dv.setFloat32(18, midstate.epsilon, false);
+    dv.setFloat32(22, midstate.N, false);
+    dv.setFloat32(26, midstate.wilsonPhi, false);
+    const core30 = new Uint8Array(vecBuf);
+
+    const frame44 = new Uint8Array(45);
+    const fView = new DataView(frame44.buffer);
+    fView.setUint16(0, midstate.magic16, false);
+    fView.setUint16(2, 44, false);
+    frame44.set([0xe2, 0x80, 0x8d], 4);
+    frame44.set(core30, 7);
+    frame44.set([0xe2, 0x80, 0x8d], 37);
+    fView.setUint16(40, 44, false);
+    const [s0, s1] = ALGEBRA.rsSyndrome(core30);
+    fView.setUint16(42, (s0 << 8) | s1, false);
+
+    let binStr = "";
+    for (let i = 0; i < frame44.length; i++) binStr += String.fromCharCode(frame44[i]);
+    const b64Stride = btoa(binStr).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+    const cryptObj = ALGEBRA.cryptTranslatencode(core30, midstate.seedKey, midstate.scriptOffset);
+
+    const latexBlock = [
+      `\\begin{so2_params}`,
+      `  N = ${midstate.N}, \\quad p = ${midstate.pitch}, \\quad \\sigma = ${midstate.sigma}, \\quad \\varepsilon = ${midstate.epsilon} \\\\`,
+      `  \\Phi_W = ${midstate.wilsonPhi.toFixed(6)}, \\quad R(\\theta)^2 = R(2\\theta) = \\exp(2\\theta J)`,
+      `\\end{so2_params}`
+    ].join("\n");
+
+    return {
+      JSON: JSON.stringify(midstate, null, 2),
+      BASE64_STRIDE: b64Stride,
+      ZWJ_CRYPT: cryptObj.encoded,
+      LATEX: latexBlock,
+    };
+  },
+};
+
+let lastJunctionMidstate = null;
+let activeExportTab = "ts";
+
+function renderActiveModuleTab() {
+  if (!ACTIVE_MANIFEST) return;
+  document.getElementById("moduleCodeView").textContent =
+    ACTIVE_MANIFEST.artifacts[activeExportTab] || "";
+}
+
+let TENSOR_STATE = { nodes: [], packetBytes: null, roundTripOK: true, previewText: "" };
+
+async function evaluateSystemTensor(preserveReceiptLog = false) {
+  if (!ACTIVE_MANIFEST) {
+    ACTIVE_MANIFEST = await buildStagedGeneration(MATH_PARAMS);
+  }
+  TENSOR_STATE.nodes = ACTIVE_MANIFEST.artifacts.webglNodes;
+
+  const n0 = TENSOR_STATE.nodes[0];
+  const vecBuf = new ArrayBuffer(30);
+  const dv = new DataView(vecBuf);
+  dv.setUint16(0, 0x0100, false);
+  dv.setFloat32(2, n0.thetaPos, false);
+  dv.setFloat32(6, n0.laneA[0], false);
+  dv.setFloat32(10, n0.laneA[2], false);
+  dv.setFloat32(14, n0.laneB[0], false);
+  dv.setFloat32(18, n0.laneB[2], false);
+  dv.setFloat32(22, n0.z, false);
+  dv.setFloat32(26, MATH_PARAMS.wilsonPhi, false);
+
+  const original30 = new Uint8Array(vecBuf);
+  const syndrome = ALGEBRA.rsSyndrome(original30);
+
+  const damaged = new Uint8Array(original30);
+  damaged[6] = 0xff;
+  damaged[7] = 0x00;
+  const repaired30 = ALGEBRA.rsSolveBurst2(damaged, syndrome, 6, 7);
+
+  const crypt = ALGEBRA.cryptTranslatencode(repaired30, MATH_PARAMS.seedKey, MATH_PARAMS.scriptOffset);
+  const restored30 = ALGEBRA.inverseCryptSplit(
+    crypt.encoded, MATH_PARAMS.seedKey, MATH_PARAMS.scriptOffset, crypt.byteLen
+  );
+
+  TENSOR_STATE.packetBytes = restored30;
+  TENSOR_STATE.roundTripOK = original30.every((b, i) => b === restored30[i]);
+  TENSOR_STATE.previewText = crypt.encoded;
+
+  renderActiveModuleTab();
+
+  if (!preserveReceiptLog) {
+    const switches = TENSOR_STATE.nodes.filter((n) => n.modeSwitch).length;
+    document.getElementById("outLog").textContent =
+      `ACTIVE MANIFEST: ${ACTIVE_MANIFEST.generationId}\n` +
+      `SHARED SHA-256: ${ACTIVE_MANIFEST.sharedStateHash.slice(0, 32)}...\n` +
+      `PARAMS: N=${MATH_PARAMS.N}, p=${MATH_PARAMS.pitch}, σ=${MATH_PARAMS.sigma}, Φ_W=${MATH_PARAMS.wilsonPhi.toFixed(6)}\n` +
+      `FORMAT-SWITCH NODES (‖Δx‖ < ε): ${switches}/${MATH_PARAMS.N}\n` +
+      `GF(2^8) VANDERMONDE RS + H_s INVERSE: ${TENSOR_STATE.roundTripOK ? "EXACT (30/30 B)" : "ERR"}\n` +
+      `NEXUS APPEND-ONLY SHA-256 RECEIPTS: ${NEXUS_LEDGER.length}`;
+  }
+}
+
+function runAlgebraicJunctionStep(opLabel, transformFn) {
+  const rawIn = document.getElementById("junctionInput").value;
+  const targetMode = document.getElementById("junctionTarget").value;
+  const { detectedFormat, midstate, dedupeRemoved } = JUNCTION_ROUTER.ingestToMidstate(rawIn);
+
+  const baseState = lastJunctionMidstate && !rawIn.trim() ? lastJunctionMidstate : midstate;
+  const nextState = transformFn(baseState);
+  lastJunctionMidstate = nextState;
+
+  document.getElementById("detectedBadge").textContent = `${detectedFormat} → ${opLabel}`;
+
+  const emitted = JUNCTION_ROUTER.emitFromMidstate(nextState);
+  let outputReport =
+    `[STAGED OP: ${opLabel}] Source: ${detectedFormat} | Dedupe: ${dedupeRemoved}\n` +
+    `[CANDIDATE STATE] N=${nextState.N}, p=${nextState.pitch}, σ=${nextState.sigma}, Φ_W=${nextState.wilsonPhi}\n` +
+    `------------------------------------------------------------\n`;
+
+  if (targetMode === "ALL_JUNCTION") {
+    outputReport +=
+      `1) [44B STRIDE BASE64]:\n${emitted.BASE64_STRIDE}\n\n` +
+      `2) [16->12b ZWJ CRYPT]:\n${emitted.ZWJ_CRYPT.slice(0, 64)}...\n\n` +
+      `3) [LATEX SYMBOLIC]:\n${emitted.LATEX}`;
+  } else {
+    outputReport += `[TARGET: ${targetMode}]\n${emitted[targetMode]}`;
+  }
+  document.getElementById("outLog").textContent = outputReport;
+}
+
+// ============================================================================
+// DUAL-BACKEND RENDERER: WEBGL WITH AUTOMATIC 2D CANVAS FALLBACK
+// ============================================================================
+const canvas = document.getElementById("glCanvas");
+const gl = canvas.getContext("webgl", { antialias: true }) || canvas.getContext("experimental-webgl");
+const ctx2d = !gl ? canvas.getContext("2d") : null;
+
+let prog, pBuf, cBuf, pLoc, cLoc, mLoc, sLoc;
+if (gl) {
+  prog = gl.createProgram();
+  [
+    [gl.VERTEX_SHADER, "attribute vec3 p;attribute vec4 c;uniform mat4 m;uniform float s;varying vec4 v;void main(){gl_Position=m*vec4(p,1.);gl_PointSize=s;v=c;}"],
+    [gl.FRAGMENT_SHADER, "precision mediump float;varying vec4 v;void main(){gl_FragColor=v;}"],
+  ].forEach(([t, src]) => {
+    const sh = gl.createShader(t);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(prog, sh);
+  });
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  pBuf = gl.createBuffer();
+  cBuf = gl.createBuffer();
+  pLoc = gl.getAttribLocation(prog, "p");
+  cLoc = gl.getAttribLocation(prog, "c");
+  mLoc = gl.getUniformLocation(prog, "m");
+  sLoc = gl.getUniformLocation(prog, "s");
+}
+
+let rx = 0.45, ry = 0.6, zoom = 3.5, drag = false, mx = 0, my = 0;
+canvas.onmousedown = (e) => { drag = true; mx = e.clientX; my = e.clientY; };
+window.onmouseup = () => { drag = false; };
+window.onmousemove = (e) => {
+  if (!drag) return;
+  ry += (e.clientX - mx) * 0.008;
+  rx += (e.clientY - my) * 0.008;
+  mx = e.clientX; my = e.clientY;
+};
+canvas.onwheel = (e) => { e.preventDefault(); zoom = Math.max(2, Math.min(7, zoom + e.deltaY * 0.002)); };
+canvas.ontouchstart = (e) => { if (e.touches.length === 1) { drag = true; mx = e.touches[0].clientX; my = e.touches[0].clientY; } };
+canvas.ontouchend = () => { drag = false; };
+canvas.ontouchmove = (e) => {
+  if (!drag || e.touches.length !== 1) return;
+  ry += (e.touches[0].clientX - mx) * 0.008;
+  rx += (e.touches[0].clientY - my) * 0.008;
+  mx = e.touches[0].clientX; my = e.touches[0].clientY;
+};
+
+function drawBatchGL(pos, col, mode, ptSize = 4) {
+  if (!pos.length) return;
+  gl.uniform1f(sLoc, ptSize);
+  gl.bindBuffer(gl.ARRAY_BUFFER, pBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(pLoc);
+  gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, cBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(col), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(cLoc);
+  gl.vertexAttribPointer(cLoc, 4, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(mode, 0, pos.length / 3);
+}
+
+function project3Dto2D(pt, w, h) {
+  const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
+  const x1 = pt[0] * cy - pt[2] * sy;
+  const z1 = pt[0] * sy + pt[2] * cy;
+  const y2 = pt[1] * cx - z1 * sx;
+  const z2 = pt[1] * sx + z1 * cx + zoom;
+  const scale = (Math.min(w, h) * 0.55) / Math.max(0.2, z2);
+  return [w * 0.5 + x1 * scale, h * 0.5 - y2 * scale];
+}
+
+function render2DFallback(t) {
+  const w = canvas.width, h = canvas.height;
+  ctx2d.fillStyle = "#060910";
+  ctx2d.fillRect(0, 0, w, h);
+
+  ctx2d.strokeStyle = "rgba(56, 189, 248, 0.16)";
+  ctx2d.lineWidth = 1;
+  [-1, 0, 1].forEach((yRing) => {
+    ctx2d.beginPath();
+    for (let s = 0; s <= 48; s++) {
+      const a = (s / 48) * Math.PI * 2;
+      const [px, py] = project3Dto2D([Math.cos(a), yRing, Math.sin(a)], w, h);
+      if (s === 0) ctx2d.moveTo(px, py); else ctx2d.lineTo(px, py);
+    }
+    ctx2d.stroke();
+  });
+
+  const drawLane = (key, color) => {
+    ctx2d.strokeStyle = color;
+    ctx2d.lineWidth = 2.2;
+    ctx2d.beginPath();
+    TENSOR_STATE.nodes.forEach((n, i) => {
+      const [px, py] = project3Dto2D(n[key], w, h);
+      if (i === 0) ctx2d.moveTo(px, py); else ctx2d.lineTo(px, py);
+    });
+    ctx2d.stroke();
+  };
+  drawLane("laneA", "#38bdf8");
+  drawLane("laneB", "#f43f5e");
+
+  TENSOR_STATE.nodes.forEach((n) => {
+    if (n.modeSwitch || n.erased) {
+      const [ax, ay] = project3Dto2D(n.laneA, w, h);
+      const [bx, by] = project3Dto2D(n.laneB, w, h);
+      ctx2d.strokeStyle = "#34d399";
+      ctx2d.lineWidth = 1.4;
+      ctx2d.beginPath();
+      ctx2d.moveTo(ax, ay);
+      ctx2d.lineTo(bx, by);
+      ctx2d.stroke();
+
+      ctx2d.fillStyle = "#facc15";
+      ctx2d.beginPath();
+      ctx2d.arc(ax, ay, 4, 0, Math.PI * 2);
+      ctx2d.arc(bx, by, 4, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+  });
+
+  if (TENSOR_STATE.nodes.length) {
+    const idx = Math.floor((t * 0.01) % TENSOR_STATE.nodes.length);
+    const act = TENSOR_STATE.nodes[idx];
+    if (act) {
+      const [ax, ay] = project3Dto2D(act.laneA, w, h);
+      const [bx, by] = project3Dto2D(act.laneB, w, h);
+      ctx2d.fillStyle = "#ffffff";
+      ctx2d.beginPath();
+      ctx2d.arc(ax, ay, 5.5, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.fillStyle = "#facc15";
+      ctx2d.beginPath();
+      ctx2d.arc(bx, by, 5.5, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+  }
+}
+
+function frame(t) {
+  const r = canvas.parentElement.getBoundingClientRect();
+  const w = Math.max(300, Math.floor(r.width));
+  const h = Math.max(300, Math.floor(r.height));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    if (gl) gl.viewport(0, 0, w, h);
+  }
+  if (!drag) ry += 0.004;
+
+  if (!gl) {
+    render2DFallback(t);
+    requestAnimationFrame(frame);
+    return;
+  }
+
+  gl.clearColor(0.02, 0.035, 0.065, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+
+  const asp = w / Math.max(1, h);
+  const f = 1 / Math.tan(Math.PI / 8), nf = 1 / (0.1 - 50);
+  const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
+  const mvp = new Float32Array([
+    (f / asp) * cy, f * sx * sy, -cx * sy * (50.1 * nf), cx * sy,
+    0, f * cx, sx * (50.1 * nf), -sx,
+    (f / asp) * sy, -f * sx * cy, cx * cy * (50.1 * nf), -cx * cy,
+    0, 0, -zoom * (50.1 * nf) + 10 * nf, zoom
+  ]);
+  gl.uniformMatrix4fv(mLoc, false, mvp);
+
+  const wireP = [], wireC = [];
+  [-1, 0, 1].forEach((yRing) => {
+    for (let s = 0; s < 48; s++) {
+      const a0 = (s / 48) * Math.PI * 2, a1 = ((s + 1) / 48) * Math.PI * 2;
+      wireP.push(Math.cos(a0), yRing, Math.sin(a0), Math.cos(a1), yRing, Math.sin(a1));
+      wireC.push(0.22, 0.74, 0.97, 0.18, 0.22, 0.74, 0.97, 0.18);
+    }
+  });
+  drawBatchGL(wireP, wireC, gl.LINES);
+
+  const aP = [], aC = [], bP = [], bC = [], brP = [], brC = [], swP = [], swC = [];
+  for (const n of TENSOR_STATE.nodes) {
+    aP.push(...n.laneA);
+    aC.push(...(n.erased ? [1, 0.2, 0.2, 0.25] : [0.22, 0.74, 0.97, 1]));
+    bP.push(...n.laneB);
+    bC.push(0.96, 0.25, 0.37, 1);
+    if (n.modeSwitch || n.erased) {
+      brP.push(...n.laneA, ...n.laneB);
+      brC.push(0.2, 0.83, 0.6, 0.9, 0.2, 0.83, 0.6, 0.9);
+      swP.push(...n.laneA, ...n.laneB);
+      swC.push(0.98, 0.8, 0.08, 1, 0.98, 0.8, 0.08, 1);
+    }
+  }
+  drawBatchGL(aP, aC, gl.LINE_STRIP);
+  drawBatchGL(bP, bC, gl.LINE_STRIP);
+  drawBatchGL(brP, brC, gl.LINES);
+  drawBatchGL(swP, swC, gl.POINTS, 8);
+
+  if (TENSOR_STATE.nodes.length) {
+    const idx = Math.floor((t * 0.01) % TENSOR_STATE.nodes.length);
+    const act = TENSOR_STATE.nodes[idx];
+    if (act) drawBatchGL([...act.laneA, ...act.laneB], [1,1,1,1, 0.98,0.8,0.08,1], gl.POINTS, 11);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+const syncParams = async () => {
+  MATH_PARAMS.N = Math.max(8, Math.min(128, parseInt(document.getElementById("pSteps").value) || 32));
+  MATH_PARAMS.pitch = parseFloat(document.getElementById("pPitch").value);
+  MATH_PARAMS.sigma = parseInt(document.getElementById("pParity").value);
+  MATH_PARAMS.epsilon = parseFloat(document.getElementById("pEps").value);
+  MATH_PARAMS.scriptOffset = parseInt(document.getElementById("pScript").value);
+  MATH_PARAMS.seedKey = document.getElementById("pKey").value;
+  lastJunctionMidstate = null;
+  ACTIVE_MANIFEST = await buildStagedGeneration(MATH_PARAMS);
+  await evaluateSystemTensor();
+};
+
+["pSteps", "pPitch", "pParity", "pEps", "pScript", "pKey"].forEach((id) =>
+  document.getElementById(id).addEventListener("input", syncParams)
+);
+
+document.getElementById("btnBurst").onclick = async () => {
+  const base = Math.floor(Math.random() * (MATH_PARAMS.N - 1));
+  MATH_PARAMS.erasedIndices = new Set([base, base + 1]);
+  ACTIVE_MANIFEST = await buildStagedGeneration(MATH_PARAMS);
+  await evaluateSystemTensor();
+};
+
+document.getElementById("btnSolve").onclick = async () => {
+  MATH_PARAMS.erasedIndices.clear();
+  ACTIVE_MANIFEST = await buildStagedGeneration(MATH_PARAMS);
+  await evaluateSystemTensor();
+};
+
+document.getElementById("btnPipeJunction").onclick = () =>
+  runAlgebraicJunctionStep("PIPE_DEDUPE", (s) => s);
+
+document.getElementById("btnSeq0").onclick = () =>
+  runAlgebraicJunctionStep("DISCRETE_LINEAGE (N² mod 129)", SEQ2[0]);
+
+document.getElementById("btnSeq1").onclick = () =>
+  runAlgebraicJunctionStep("PHASE_HOLONOMY R(2Φ_W)", SEQ2[1]);
+
+document.getElementById("btnSeqCompose").onclick = () =>
+  runAlgebraicJunctionStep("COMPOSITION_ENGINE (SEQ² ∘ SEQ²)", SEQ2.compose(SEQ2));
+
+document.getElementById("btnSeqVerify").onclick = () => {
+  const res = SEQ2.verify(lastJunctionMidstate);
+  document.getElementById("detectedBadge").textContent = res.passed ? "PROOF_GATE: PASS" : "PROOF_GATE: REJECT";
+  document.getElementById("outLog").textContent =
+    `[PROOF_GATE] ${res.passed ? "PASS" : "FAIL → REJECT / RESTORE PRIOR MANIFEST"}\n` +
+    JSON.stringify(res.invariants, null, 2);
+};
+
+document.getElementById("btnFeedParams").onclick = async () => {
+  const res = await SEQ2.commit(lastJunctionMidstate, ["PROOF_GATE", "STAGING_GENERATION", "ATOMIC_PROMOTE"]);
+  if (res.committed) {
+    document.getElementById("detectedBadge").textContent = `PROMOTED: ${res.manifest.generationId}`;
+    document.getElementById("outLog").textContent =
+      `[ATOMIC ACTIVE-MANIFEST PROMOTION → NEXUS SHA-256 RECEIPT]\n` +
+      JSON.stringify(res.receipt, null, 2);
+  } else {
+    document.getElementById("detectedBadge").textContent = "REJECTED → PRIOR MANIFEST RESTORED";
+    document.getElementById("outLog").textContent =
+      `[PROOF_GATE REJECT / RESTORE — NO SILENT CLAMPING]\n` +
+      JSON.stringify(res.invariants, null, 2);
+  }
+};
+
+document.getElementById("btnAzazelFull").onclick = async () => {
+  const rawIn = document.getElementById("junctionInput").value;
+  const res = await SEQ2.runSequentialPipeline(rawIn);
+  if (res.committed) {
+    document.getElementById("detectedBadge").textContent = `NEXUS: ${res.receipt.receiptId}`;
+    document.getElementById("outLog").textContent =
+      `[STAGED AZAZEL::SEQUENTIAL → SHA-256 NEXUS RECEIPT]\n` +
+      JSON.stringify(res.receipt, null, 2);
+  } else {
+    document.getElementById("detectedBadge").textContent = "PROOF_GATE REJECTED";
+    document.getElementById("outLog").textContent =
+      `[PROOF_GATE FAIL → REJECT / RESTORE PRIOR MANIFEST]\n` +
+      JSON.stringify(res.invariants, null, 2);
+  }
+};
+
+document.querySelectorAll(".tab-row button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-row button").forEach((b) => b.classList.remove("active-tab"));
+    btn.classList.add("active-tab");
+    activeExportTab = btn.dataset.tab;
+    renderActiveModuleTab();
+  });
+});
+
+document.getElementById("btnCopyModule").addEventListener("click", () => {
+  const text = document.getElementById("moduleCodeView").textContent;
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  document.body.removeChild(ta);
+  const btn = document.getElementById("btnCopyModule");
+  const prev = btn.textContent;
+  btn.textContent = "Copied!";
+  setTimeout(() => { btn.textContent = prev; }, 1200);
+});
+
+window.onload = async () => {
+  ACTIVE_MANIFEST = await buildStagedGeneration(MATH_PARAMS);
+  await evaluateSystemTensor();
+  requestAnimationFrame(frame);
+};
+</script>
+</body>
+</html>
+
+
