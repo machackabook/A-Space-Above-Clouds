@@ -53,6 +53,7 @@ import { registerCrystallineRoutes } from './server/crystallineRoutes.ts';
 import { registerIoKompressRoutes } from './server/ioKompressRoutes.ts';
 import { registerNexusIoEngineV51Routes } from './server/nexusIoEngineV51Routes.ts';
 import { registerStudioZipCompilerRoutes } from './server/studioZipCompilerRoutes.ts';
+import { registerHybridMeshRoutes } from './server/hybridMeshRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -499,6 +500,8 @@ async function startServer() {
 
   // ── Hosted Right-Side Studio ZIP Compiler & Package Bundler (esbuild VFS) ──
   registerStudioZipCompilerRoutes(app);
+  // ── GAIA Hybrid Mesh V9 (two proposals → red team → blue team → Nexus merge) ──
+  registerHybridMeshRoutes(app);
 
   // ── 1. Multi-Turn Context-Triggered Gemini Router (Free-First, Seeded, 429 Recovery, Maps/Search/GitHub Open-Source Fallback) ──
   const handleContextRoutedChat = async (req: Request, res: Response) => {
