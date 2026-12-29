@@ -36,6 +36,7 @@ import {
   ZenithSilentDriftResult,
 } from '../utils/zenithSeq2SeqChannel';
 import { FfeeArenaStudioPanel, FfeePanelTab } from './FfeeArenaStudioPanel';
+import HybridMeshCellField, { type HybridMeshDecision, type HybridMeshTrace } from './HybridMeshCellField';
 
 type ArenaMode = 'ffee' | 'game' | 'explorer';
 type GamePhase = 'title' | 'playing' | 'paused' | 'victory' | 'gameover';
@@ -604,6 +605,8 @@ export const NexusThreeArena: React.FC<NexusThreeArenaProps> = ({
   );
   const [isSynthesizing, setIsSynthesizing] = useState(false);
   const [synthError, setSynthError] = useState<string | null>(null);
+  const [hybridTrace, setHybridTrace] = useState<HybridMeshTrace | null>(null);
+  const [hybridDecision, setHybridDecision] = useState<HybridMeshDecision>('PENDING');
 
   // Game HUD State
   const [hud, setHud] = useState<HudSnapshot>({
@@ -773,11 +776,14 @@ export const NexusThreeArena: React.FC<NexusThreeArenaProps> = ({
         plainLanguageStory?: string;
         condaDependencies?: string[];
         organizedGroups?: Array<{ genus: string; purpose: string; files: string[] }>;
-      }>('/api/gemini/ffee-synthesize', {
+        hybridTrace?: HybridMeshTrace;
+      }>('/api/gemini/ffee-hybrid-synthesize', {
         files: filesPayload,
         focusPrompt,
       });
 
+      setHybridTrace(data.hybridTrace ?? null);
+      setHybridDecision('PENDING');
       const rawStages = Array.isArray(data.stages) ? data.stages : [];
       if (rawStages.length === 0) {
         throw new Error('Gemini returned no executable procedure stages.');
@@ -2012,6 +2018,14 @@ export const NexusThreeArena: React.FC<NexusThreeArenaProps> = ({
           </div>
         )}
       </div>
+
+      {arenaMode === 'ffee' && hybridTrace && (
+        <HybridMeshCellField
+          trace={hybridTrace}
+          decision={hybridDecision}
+          onDecision={setHybridDecision}
+        />
+      )}
 
       {/* Last Recovered Shard Toast (Game mode) */}
       {arenaMode === 'game' && hud.phase === 'playing' && hud.lastShardName && (
