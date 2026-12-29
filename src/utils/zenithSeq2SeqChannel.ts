@@ -251,3 +251,70 @@ export function openZenithBroadcastChannel(
     },
   };
 }
+
+export interface ZenithHybridTraceEnvelope {
+  type: 'ZENITH_HYBRID_TRACE';
+  source: string;
+  trace: unknown;
+  decision: string;
+  timestamp: string;
+}
+
+/**
+ * Shares hybrid cell traces over the existing same-origin Zenith channel.
+ * This is browser-tab synchronization only; cross-device transport requires
+ * an authenticated relay and is intentionally not implied here.
+ */
+export function openZenithHybridBroadcastChannel(
+  onMessage?: (message: ZenithHybridTraceEnvelope) => void
+): {
+  postTrace: (trace: unknown, decision: string, source: string) => void;
+  close: () => void;
+} {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return {
+      postTrace: () => undefined,
+      close: () => undefined,
+    };
+  }
+
+  const bc = new BroadcastChannel(ZENITH_CHANNEL_NAME);
+  if (onMessage) {
+    bc.onmessage = (event: MessageEvent) => {
+      const payload = event.data as Partial<ZenithHybridTraceEnvelope> | null;
+      if (
+        payload &&
+        payload.type === 'ZENITH_HYBRID_TRACE' &&
+        typeof payload.source === 'string' &&
+        typeof payload.decision === 'string' &&
+        payload.trace !== undefined
+      ) {
+        onMessage(payload as ZenithHybridTraceEnvelope);
+      }
+    };
+  }
+
+  return {
+    postTrace: (trace: unknown, decision: string, source: string) => {
+      try {
+        bc.postMessage({
+          type: 'ZENITH_HYBRID_TRACE',
+          source,
+          trace,
+          decision,
+          timestamp: new Date().toISOString(),
+        } satisfies ZenithHybridTraceEnvelope);
+      } catch {
+        // Ignore closed channel or non-cloneable payload errors during teardown.
+      }
+    },
+    close: () => {
+      try {
+        bc.close();
+      } catch {
+        // Ignore double-close.
+      }
+    },
+  };
+}
+
