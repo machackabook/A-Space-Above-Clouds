@@ -129,7 +129,7 @@ async function generateJsonPass(
               responseSchema,
               ...(seed === undefined ? {} : { seed }),
               temperature: 0.35,
-            },
+            } as never,
           });
           const text = response.text?.trim();
           if (!text) throw new Error('Model returned an empty structured response.');
