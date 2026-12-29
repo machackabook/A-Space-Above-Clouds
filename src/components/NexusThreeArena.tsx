@@ -32,6 +32,7 @@ import {
 import { CompiledNotebookDoc } from '../utils/notebookCompiler';
 import {
   openZenithBroadcastChannel,
+  openZenithHybridBroadcastChannel,
   ZenithSilentDriftEngine,
   ZenithSilentDriftResult,
 } from '../utils/zenithSeq2SeqChannel';
@@ -634,6 +635,9 @@ export const NexusThreeArena: React.FC<NexusThreeArenaProps> = ({
   const ffeeRevisionRef = useRef<number>(1);
   const zenithTargetZRef = useRef<number>(0);
   const zenithCurrentZRef = useRef<number>(0);
+  const hybridChannelRef = useRef<ReturnType<typeof openZenithHybridBroadcastChannel> | null>(null);
+  const hybridRemoteUpdateRef = useRef(false);
+  const hybridSourceRef = useRef<string>(`nexus-three-arena-${Math.random().toString(36).slice(2)}`);
   const [zenithDrift, setZenithDrift] = useState<ZenithSilentDriftResult | null>(null);
 
   modeRef.current = arenaMode;
@@ -672,6 +676,37 @@ export const NexusThreeArena: React.FC<NexusThreeArenaProps> = ({
       channel.close();
     };
   }, []);
+
+  // Same-origin tab mesh: share proposal/review/merge cells without echo loops.
+  useEffect(() => {
+    const channel = openZenithHybridBroadcastChannel((message) => {
+      if (message.source === hybridSourceRef.current) return;
+      const incoming = message.trace as HybridMeshTrace;
+      if (incoming?.schema !== 'gaia.hybrid.mesh.trace/1' || !Array.isArray(incoming.passes)) return;
+      hybridRemoteUpdateRef.current = true;
+      setHybridTrace(incoming);
+      setHybridDecision(
+        message.decision === 'ACCEPTED' || message.decision === 'REJECTED'
+          ? message.decision
+          : 'PENDING',
+      );
+    });
+    hybridChannelRef.current = channel;
+    return () => {
+      channel.close();
+      hybridChannelRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hybridTrace) return;
+    if (hybridRemoteUpdateRef.current) {
+      hybridRemoteUpdateRef.current = false;
+      return;
+    }
+    hybridChannelRef.current?.postTrace(hybridTrace, hybridDecision, hybridSourceRef.current);
+  }, [hybridTrace, hybridDecision]);
+
   mutedRef.current = muted;
   procedureRef.current = procedure;
   reportRef.current = report;
